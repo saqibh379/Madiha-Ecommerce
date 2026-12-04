@@ -1,0 +1,226 @@
+import { appConfig } from "../config/appConfig";
+import { apiClient } from "./apiClient";
+import { seedProducts } from "./seedData";
+
+const wait = (ms = 160) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function clone(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+const seedById = new Map(seedProducts.map((item) => [item._id, item]));
+
+export function normalizeProduct(item, { fillBadgeFromSeed = false } = {}) {
+  const seed = seedById.get(item._id);
+  const isFeatured = Boolean(item.isFeatured ?? item.featured);
+  const offerBadge =
+    item.offerBadge == null && fillBadgeFromSeed ? seed?.offerBadge || "" : String(item.offerBadge || "");
+  return {
+    ...item,
+    isFeatured,
+    featured: isFeatured,
+    offerBadge,
+  };
+}
+
+function readAll() {
+  const raw = localStorage.getItem(appConfig.storageKeys.products);
+  if (!raw) {
+    const initial = appConfig.seedDefaultProducts ? clone(seedProducts) : [];
+    localStorage.setItem(appConfig.storageKeys.products, JSON.stringify(initial));
+    return initial;
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    const list = Array.isArray(parsed) ? parsed : clone(seedProducts);
+    return list.map((item) => normalizeProduct(item, { fillBadgeFromSeed: true }));
+  } catch {
+    return clone(seedProducts);
+  }
+}
+
+function writeAll(products) {
+  localStorage.setItem(appConfig.storageKeys.products, JSON.stringify(products));
+}
+
+function slugify(value) {
+  return String(value || "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+}
+
+function uniqueSlug(name, products, currentId) {
+  const base = slugify(name) || "piece";
+  let slug = base;
+  let n = 2;
+  while (products.some((item) => item.slug === slug && item._id !== currentId)) {
+    slug = `${base}-${n}`;
+    n += 1;
+  }
+  return slug;
+}
+
+function assertProduct(input) {
+  const name = String(input.name || "").trim();
+  const category = String(input.category || "").trim();
+  const price = Number(input.price);
+  const stock = Number(input.stock);
+  const description = String(input.description || "").trim();
+  const image = Array.isArray(input.images) ? input.images[0] : input.image;
+
+  if (name.length < 2) throw new Error("Give the piece a name.");
+  if (!appConfig.categories.includes(category)) throw new Error("Choose a valid category.");
+  if (!Number.isFinite(price) || price < 0) throw new Error("Price must be zero or more.");
+  if (!Number.isInteger(stock) || stock < 0) throw new Error("Stock must be a whole number.");
+  if (description.length < 8) throw new Error("Add a short description.");
+
+  const compareRaw = input.compareAtPrice;
+  const compareAtPrice =
+    compareRaw === null || compareRaw === undefined || compareRaw === ""
+      ? null
+      : Number(compareRaw);
+  if (compareAtPrice !== null && (!Number.isFinite(compareAtPrice) || compareAtPrice < 0)) {
+    throw new Error("Compare-at price must be a number.");
+  }
+
+  return {
+    name,
+    category,
+    price,
+    stock,
+    description,
+    compareAtPrice,
+    sku: String(input.sku || "").trim(),
+    images: [String(image || "").trim()].filter(Boolean),
+    isFeatured: Boolean(input.isFeatured ?? input.featured),
+    featured: Boolean(input.isFeatured ?? input.featured),
+    offerBadge: String(input.offerBadge || "").trim().slice(0, 32),
+    active: input.active !== false,
+  };
+}
+
+export async function getProducts() {
+  if (appConfig.useRemoteApi) {
+    const data = await apiClient.get("/api/products");
+    const list = Array.isArray(data) ? data : data.products || [];
+    return list.map((item) => normalizeProduct(item));
+  }
+  await wait();
+  return readAll();
+}
+
+export async function getById(id) {
+  if (appConfig.useRemoteApi) return apiClient.get(`/api/products/${id}`);
+  await wait(80);
+  const product = readAll().find((item) => item._id === id);
+  if (!product) {
+    const error = new Error("This piece is no longer in the catalog.");
+    error.status = 404;
+    throw error;
+  }
+  return product;
+}
+
+export async function create(input) {
+  const next = assertProduct(input);
+  if (appConfig.useRemoteApi) return apiClient.post("/api/products", next);
+  await wait();
+  const products = readAll();
+  const now = new Date().toISOString();
+  const product = {
+    _id: `prd_${crypto.randomUUID()}`,
+    ...next,
+    slug: uniqueSlug(next.name, products),
+    sku: next.sku || `MAD-${Date.now().toString().slice(-6)}`,
+    createdAt: now,
+    updatedAt: now,
+  };
+  products.unshift(product);
+  writeAll(products);
+  return product;
+}
+
+export async function update(id, input) {
+  const next = assertProduct({ ...input, images: input.images || [input.image] });
+  if (appConfig.useRemoteApi) return apiClient.put(`/api/products/${id}`, next);
+  await wait();
+  const products = readAll();
+  const index = products.findIndex((item) => item._id === id);
+  if (index === -1) throw new Error("This piece is no longer in the catalog.");
+  const product = {
+    ...products[index],
+    ...next,
+    slug: uniqueSlug(next.name, products, id),
+    updatedAt: new Date().toISOString(),
+  };
+  products[index] = product;
+  writeAll(products);
+  return product;
+}
+
+export async function remove(id) {
+  if (appConfig.useRemoteApi) return apiClient.delete(`/api/products/${id}`);
+  await wait();
+  const products = readAll();
+  const next = products.filter((item) => item._id !== id);
+  if (next.length === products.length) throw new Error("This piece is no longer in the catalog.");
+  writeAll(next);
+  return { ok: true };
+}
+
+export async function updateStockAndPrice(id, { stock, price }) {
+  const nextStock = Number(stock);
+  const nextPrice = Number(price);
+  if (!Number.isInteger(nextStock) || nextStock < 0) {
+    throw new Error("Stock must be a whole number.");
+  }
+  if (!Number.isFinite(nextPrice) || nextPrice < 0) {
+    throw new Error("Price must be zero or more.");
+  }
+  if (appConfig.useRemoteApi) {
+    return apiClient.patch(`/api/products/${id}/stock`, { stock: nextStock, price: nextPrice });
+  }
+  await wait(80);
+  const products = readAll();
+  const index = products.findIndex((item) => item._id === id);
+  if (index === -1) throw new Error("This piece is no longer in the catalog.");
+  products[index] = {
+    ...products[index],
+    stock: nextStock,
+    price: nextPrice,
+    updatedAt: new Date().toISOString(),
+  };
+  writeAll(products);
+  return normalizeProduct(products[index], { fillBadgeFromSeed: true });
+}
+
+export async function toggleFeatured(id, isFeatured) {
+  const nextValue = Boolean(isFeatured);
+  if (appConfig.useRemoteApi) {
+    const saved = await apiClient.patch(`/api/products/${id}/featured`, { isFeatured: nextValue });
+    return normalizeProduct(saved);
+  }
+  await wait(80);
+  const products = readAll();
+  const index = products.findIndex((item) => item._id === id);
+  if (index === -1) throw new Error("This piece is no longer in the catalog.");
+  products[index] = {
+    ...products[index],
+    isFeatured: nextValue,
+    featured: nextValue,
+    updatedAt: new Date().toISOString(),
+  };
+  writeAll(products);
+  return products[index];
+}
+
+export async function resetToSeed() {
+  if (appConfig.useRemoteApi) {
+    throw new Error("Sample data can only be restored while the local catalog is in use.");
+  }
+  await wait();
+  writeAll(clone(seedProducts));
+  return readAll();
+}

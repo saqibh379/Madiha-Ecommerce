@@ -1,0 +1,52 @@
+import { Navigate, Route, Routes } from "react-router-dom";
+import StoreLayout from "./components/layout/StoreLayout";
+import AdminLayout from "./components/layout/AdminLayout";
+import HomePage from "./features/storefront/pages/HomePage";
+import ProductDetailsPage from "./features/storefront/pages/ProductDetailsPage";
+import AdminLogin from "./features/admin/pages/AdminLogin";
+import AdminDashboard from "./features/admin/pages/AdminDashboard";
+import AdminProducts from "./features/admin/pages/AdminProducts";
+import AdminSettings from "./features/admin/pages/AdminSettings";
+import AdminPromotions from "./features/admin/pages/AdminPromotions";
+import { appConfig } from "./config/appConfig";
+
+function AdminGuard({ children }) {
+  const signedIn = sessionStorage.getItem(appConfig.storageKeys.adminSession) === "1";
+  if (!signedIn) return <Navigate to="/admin/login" replace />;
+  return children;
+}
+
+function MissingPage() {
+  return (
+    <main className="mx-auto max-w-3xl px-4 py-24 text-center">
+      <h1 className="font-display text-5xl">This page is not in the shop</h1>
+      <a href="/" className="mt-4 inline-block text-sm underline">Return home</a>
+    </main>
+  );
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route element={<StoreLayout />}>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/product/:id" element={<ProductDetailsPage />} />
+        <Route path="*" element={<MissingPage />} />
+      </Route>
+      <Route path="/admin/login" element={<AdminLogin />} />
+      <Route
+        path="/admin"
+        element={
+          <AdminGuard>
+            <AdminLayout />
+          </AdminGuard>
+        }
+      >
+        <Route index element={<AdminDashboard />} />
+        <Route path="products" element={<AdminProducts />} />
+        <Route path="promotions" element={<AdminPromotions />} />
+        <Route path="settings" element={<AdminSettings />} />
+      </Route>
+    </Routes>
+  );
+}

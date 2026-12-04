@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Fraunces", ui-serif, Georgia, serif;
+  --color-paper: #f3efe8;
+  --color-foam: #faf7f2;
+  --color-ink: #1c1915;
+  --color-muted: #6f675e;
+  --color-line: #e4dcd0;
+  --color-clay: #9a3f24;
+  --color-clay-deep: #7c311b;
+  --color-moss: #3d4a34;
+  --color-moss-deep: #2c3626;
+  --color-sand: #e7dfd3;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: #e7d3c4;
+  color: var(--color-ink);
+}
+
+.glass {
+  background: color-mix(in srgb, var(--color-foam) 78%, transparent);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-line) 90%, transparent);
+}
+
+.field {
+  width: 100%;
+  border-radius: 0.9rem;
+  border: 1px solid var(--color-line);
+  background: var(--color-foam);
+  padding: 0.7rem 0.9rem;
+  font-size: 0.95rem;
+  color: var(--color-ink);
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.field:focus {
+  border-color: var(--color-moss);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-moss) 18%, transparent);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
