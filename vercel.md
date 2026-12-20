@@ -13,7 +13,7 @@ This is a Vite React SPA with a PWA. There is no backend in this repo yet. Phase
 | Install command | `npm install` |
 | Build command | `npm run build` |
 | Output directory | `dist` |
-| Node.js | `20.x` (`engines` in `package.json`) |
+| Node.js | `26.x` (`engines` in `package.json`) |
 
 `vercel.json` in the project root sets the framework, build, output, SPA rewrites, service-worker cache headers, and security headers.
 
@@ -138,3 +138,4 @@ When Express and MongoDB Atlas are live:
 ## 8. Log
 
 2026-12-05: Added `vercel.json`, Node `20.x` in `package.json`, and `.vercel` to `.gitignore`. No Vercel login or production deploy was run. No custom domain was supplied.
+2026-12-20: Upgraded project Node.js target to `26.x` in `package.json`, `server/package.json`, `.nvmrc`, and `.node-version`.

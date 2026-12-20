@@ -105,7 +105,7 @@ Verified: `node --test tests/security.test.js` covers rejected `javascript:` and
 
 ### 2026-12-05 — Vercel config
 
-Added `vercel.json` (SPA rewrite, fresh `sw.js` and manifest, nosniff, SAMEORIGIN, referrer policy, camera/mic/geo off). Node `20.x` is set in `package.json`. `.vercel` is gitignored. Deploy steps live in `vercel.md`. No production deploy and no custom domain were applied.
+Added `vercel.json` (SPA rewrite, fresh `sw.js` and manifest, nosniff, SAMEORIGIN, referrer policy, camera/mic/geo off). Node `20.x` was initially set in `package.json` (upgraded to `26.x` on 2026-12-20). `.vercel` is gitignored. Deploy steps live in `vercel.md`. No production deploy and no custom domain were applied.
 
 ### 2026-12-13 — Product image upload & card fitting
 
