@@ -264,3 +264,45 @@ Phase 1 checks a local desk password in `sessionStorage`. Phase 2 should replace
 ## CORS and images
 
 Allow the Vite origin. Product image URLs stay absolute strings in `images[]`. The UI renders `images[0]` and falls back if the file fails to load.
+
+## Web Push Subscriptions & Logs
+
+### `push_subscriptions`
+
+```js
+{
+  endpoint: String,       // unique index, https:// only
+  expirationTime: Number | null,
+  keys: {
+    p256dh: String,
+    auth: String,
+  },
+  userAgent: String,
+  createdAt: Date,
+  updatedAt: Date,
+}
+```
+
+### `push_notification_logs`
+
+```js
+{
+  title: String,          // max 80 chars
+  body: String,           // max 200 chars
+  url: String,            // root-relative "/" path
+  image: String,          // optional https:// or "/" path
+  sent: Number,
+  failed: Number,
+  pruned: Number,         // expired 404/410 subscriptions removed
+  createdAt: Date,
+}
+```
+
+Routes (implemented in Vercel Serverless `api/push/*` and mounted in `server/src/app.js`):
+
+| Method | Path | Auth | Purpose |
+| --- | --- | --- | --- |
+| POST | `/api/push/subscribe` | Public | Validate and upsert browser push subscription |
+| POST | `/api/push/unsubscribe` | Public | Delete subscription by endpoint |
+| GET | `/api/push/stats` | Admin (`ADMIN_PUSH_SECRET` or JWT) | Return configured state, subscriber count, and last 10 logs |
+| POST | `/api/push/send` | Admin (`ADMIN_PUSH_SECRET` or JWT) | Broadcast push notification, prune `404`/`410`, log delivery counts |

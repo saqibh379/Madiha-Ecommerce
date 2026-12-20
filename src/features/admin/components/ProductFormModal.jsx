@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { Link2, Upload, X } from "lucide-react";
+import { Bell, Link2, Upload, X } from "lucide-react";
 import Modal from "../../../components/common/Modal";
 import Input, { Select, TextArea } from "../../../components/common/Input";
 import Button from "../../../components/common/Button";
 import ProductImage from "../../../components/common/ProductImage";
 import { appConfig } from "../../../config/appConfig";
+import { useSettings } from "../../../context/SettingsContext";
+import { formatPrice } from "../../../utils/currency";
 import { optimizeProductImageFile } from "../../../utils/imageUpload";
+import { sendPushNotification } from "../../../services/pushService";
 
 const blank = {
   name: "",
@@ -26,13 +29,18 @@ function isDataImage(value) {
   return String(value || "").toLowerCase().startsWith("data:image/");
 }
 
-export default function ProductFormModal({ open, product, onClose, onSubmit }) {
+export default function ProductFormModal({ open, product, onClose, onSubmit, onPushResult }) {
+  const { settings } = useSettings();
   const [form, setForm] = useState(blank);
   const [imageMode, setImageMode] = useState("link");
   const [uploading, setUploading] = useState(false);
   const [uploadInfo, setUploadInfo] = useState("");
   const [imageError, setImageError] = useState("");
   const [dragging, setDragging] = useState(false);
+  const [sendPush, setSendPush] = useState(false);
+  const [pushTitle, setPushTitle] = useState("");
+  const [pushBody, setPushBody] = useState("");
+  const [pushEdited, setPushEdited] = useState(false);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const fileInputRef = useRef(null);
@@ -44,6 +52,10 @@ export default function ProductFormModal({ open, product, onClose, onSubmit }) {
     setUploadInfo("");
     setUploading(false);
     setDragging(false);
+    setSendPush(false);
+    setPushTitle("");
+    setPushBody("");
+    setPushEdited(false);
 
     const existingImage = product?.images?.[0] || "";
     setImageMode(isDataImage(existingImage) ? "upload" : "link");
@@ -66,6 +78,35 @@ export default function ProductFormModal({ open, product, onClose, onSubmit }) {
         : blank,
     );
   }, [open, product]);
+
+  const numericPrice = Number(form.price);
+  const numericCompare = form.compareAtPrice === "" ? 0 : Number(form.compareAtPrice);
+  const isDiscountEdit =
+    Boolean(product) &&
+    Number.isFinite(numericPrice) &&
+    ((Number.isFinite(numericCompare) && numericCompare > numericPrice) ||
+      (Number(product?.price) > 0 && numericPrice > 0 && numericPrice < Number(product.price)));
+  const showPushOption = !product || isDiscountEdit;
+
+  useEffect(() => {
+    if (!open || pushEdited) return;
+    const label = form.name.trim() || "New Piece";
+    const priceLabel = Number.isFinite(numericPrice) && numericPrice > 0
+      ? formatPrice(numericPrice, settings.currency)
+      : "";
+    if (!product) {
+      setPushTitle(`New Arrival: ${label}${priceLabel ? ` — ${priceLabel}` : ""}`.slice(0, 80));
+      setPushBody(
+        (form.description.trim() || `Explore ${label} now available on ${settings.storeName}.`).slice(0, 200),
+      );
+    } else if (isDiscountEdit) {
+      const badge = form.offerBadge.trim() || "Price Drop";
+      setPushTitle(`${badge}: ${label}${priceLabel ? ` — ${priceLabel}` : ""}`.slice(0, 80));
+      setPushBody(
+        `Special offer on ${label}${numericCompare > numericPrice ? ` (was ${formatPrice(numericCompare, settings.currency)})` : ""}. Order now on WhatsApp.`.slice(0, 200),
+      );
+    }
+  }, [open, product, isDiscountEdit, form.name, form.description, form.offerBadge, numericPrice, numericCompare, settings.currency, settings.storeName, pushEdited]);
 
   const set = (key) => (event) => {
     const value = event.target.type === "checkbox" ? event.target.checked : event.target.value;
@@ -108,7 +149,7 @@ export default function ProductFormModal({ open, product, onClose, onSubmit }) {
     setPending(true);
     setError("");
     try {
-      await onSubmit({
+      const saved = await onSubmit({
         name: form.name,
         category: form.category,
         price: form.price,
@@ -123,6 +164,29 @@ export default function ProductFormModal({ open, product, onClose, onSubmit }) {
         offerBadge: form.offerBadge,
         active: form.active,
       });
+
+      if (showPushOption && sendPush && saved?._id) {
+        try {
+          const safePushImage = !isDataImage(form.image) ? form.image : "";
+          const pushResult = await sendPushNotification({
+            title: pushTitle.trim() || form.name.trim(),
+            body: pushBody.trim() || form.description.trim().slice(0, 180),
+            image: safePushImage,
+            url: `/product/${saved._id}`,
+            tag: `product-${saved._id}`,
+          });
+          onPushResult?.({
+            tone: "moss",
+            text: `Push sent to ${pushResult.sent} subscriber${pushResult.sent === 1 ? "" : "s"}.`,
+          });
+        } catch (pushErr) {
+          onPushResult?.({
+            tone: "clay",
+            text: `Product saved, but push skipped: ${pushErr.message}`,
+          });
+        }
+      }
+
       onClose();
     } catch (err) {
       setError(err.message || "Could not save the piece.");
@@ -289,6 +353,48 @@ export default function ProductFormModal({ open, product, onClose, onSubmit }) {
           <input type="checkbox" className="size-4 accent-ink" checked={form.active} onChange={set("active")} />
           Visible in the shop
         </label>
+
+        {showPushOption ? (
+          <div className="space-y-3 rounded-2xl border border-line bg-paper/60 p-4 sm:col-span-2">
+            <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium leading-5">
+              <input
+                type="checkbox"
+                className="size-4 accent-ink"
+                checked={sendPush}
+                onChange={(event) => setSendPush(event.target.checked)}
+              />
+              <Bell size={15} className="text-muted" />
+              {product
+                ? "Notify subscribers about this offer / price drop"
+                : "Send push notification to app subscribers"}
+            </label>
+            {sendPush ? (
+              <div className="grid gap-3 pt-1">
+                <Input
+                  label="Notification title"
+                  name="pushTitle"
+                  maxLength={80}
+                  value={pushTitle}
+                  onChange={(event) => {
+                    setPushEdited(true);
+                    setPushTitle(event.target.value);
+                  }}
+                />
+                <TextArea
+                  label="Notification message"
+                  name="pushBody"
+                  maxLength={200}
+                  value={pushBody}
+                  onChange={(event) => {
+                    setPushEdited(true);
+                    setPushBody(event.target.value);
+                  }}
+                />
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
         {error ? <p className="text-sm text-clay sm:col-span-2">{error}</p> : null}
         <div className="flex justify-end gap-2 sm:col-span-2">
           <Button variant="ghost" onClick={onClose}>Cancel</Button>

@@ -42,6 +42,7 @@ export const appConfig = {
   envSeedVersion: text("VITE_ENV_SEED_VERSION", "2"),
   useRemoteApi: flag("VITE_USE_REMOTE_API", false),
   apiBaseUrl: text("VITE_API_BASE_URL", "http://localhost:5000/api").replace(/\/$/, ""),
+  vapidPublicKey: text("VITE_VAPID_PUBLIC_KEY", "").trim(),
   heroMode: text("VITE_HERO_MODE", "slides") === "video" ? "video" : "slides",
   heroAutoSlide: flag("VITE_HERO_AUTO_SLIDE", true),
   heroSlideIntervalMs: [3000, 5000, 7000, 10000].includes(num("VITE_HERO_SLIDE_INTERVAL_MS", 5000))
@@ -59,6 +60,10 @@ export const appConfig = {
     orders: `${prefix}orders`,
     adminSession: `${prefix}admin_session`,
     adminToken: `${prefix}admin_token`,
+    adminPushSecret: `${prefix}admin_push_secret`,
+    appJustUpdated: `${prefix}app_just_updated`,
+    pushHistory: `${prefix}push_history`,
+    pushPromptDismissed: `${prefix}push_prompt_dismissed`,
     pwaDismissed: `${prefix}pwa_dismissed`,
     promotions: `${prefix}promotions`,
     hero: `${prefix}hero`,

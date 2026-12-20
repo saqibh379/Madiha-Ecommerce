@@ -11,79 +11,61 @@ export default defineConfig(({ mode }) => {
   const themeColor = env.VITE_THEME_COLOR || "#0f172a";
 
   return {
-  plugins: [
-    react(),
-    tailwindcss(),
-    VitePWA({
-      registerType: "autoUpdate",
-      injectRegister: "auto",
-      includeAssets: ["favicon.png", "favicon-32x32.png", "apple-touch-icon.png", "pwa-192x192.png", "pwa-512x512.png"],
-      manifest: {
-        name: `${storeName} — ${tagline}`,
-        short_name: shortName,
-        description: `${storeName}. ${tagline}`,
-        theme_color: themeColor,
-        background_color: "#f3efe8",
-        display: "standalone",
-        orientation: "portrait",
-        start_url: "/",
-        scope: "/",
-        icons: [
-          {
-            src: "/pwa-192x192.png",
-            sizes: "192x192",
-            type: "image/png",
-            purpose: "any",
-          },
-          {
-            src: "/pwa-512x512.png",
-            sizes: "512x512",
-            type: "image/png",
-            purpose: "any",
-          },
-          {
-            src: "/pwa-512x512.png",
-            sizes: "512x512",
-            type: "image/png",
-            purpose: "maskable",
-          },
+    plugins: [
+      react(),
+      tailwindcss(),
+      VitePWA({
+        strategies: "injectManifest",
+        srcDir: "src",
+        filename: "sw.js",
+        registerType: "prompt",
+        injectRegister: false,
+        includeAssets: [
+          "favicon.png",
+          "favicon-32x32.png",
+          "apple-touch-icon.png",
+          "pwa-192x192.png",
+          "pwa-512x512.png",
         ],
-      },
-      workbox: {
-        globPatterns: ["**/*.{js,css,html,ico,png,svg,webmanifest}"],
-        navigateFallback: "/index.html",
-        runtimeCaching: [
-          {
-            urlPattern: /^https:\/\/images\.unsplash\.com\/.*/i,
-            handler: "CacheFirst",
-            options: {
-              cacheName: "product-images",
-              expiration: {
-                maxEntries: 80,
-                maxAgeSeconds: 60 * 60 * 24 * 30,
-              },
-              cacheableResponse: { statuses: [0, 200] },
+        manifest: {
+          name: `${storeName} — ${tagline}`,
+          short_name: shortName,
+          description: `${storeName}. ${tagline}`,
+          theme_color: themeColor,
+          background_color: "#f3efe8",
+          display: "standalone",
+          orientation: "portrait",
+          start_url: "/",
+          scope: "/",
+          icons: [
+            {
+              src: "/pwa-192x192.png",
+              sizes: "192x192",
+              type: "image/png",
+              purpose: "any",
             },
-          },
-          {
-            urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/i,
-            handler: "CacheFirst",
-            options: {
-              cacheName: "google-fonts",
-              expiration: {
-                maxEntries: 20,
-                maxAgeSeconds: 60 * 60 * 24 * 365,
-              },
-              cacheableResponse: { statuses: [0, 200] },
+            {
+              src: "/pwa-512x512.png",
+              sizes: "512x512",
+              type: "image/png",
+              purpose: "any",
             },
-          },
-        ],
-      },
-      devOptions: {
-        enabled: true,
-        type: "module",
-      },
-    }),
-  ],
+            {
+              src: "/pwa-512x512.png",
+              sizes: "512x512",
+              type: "image/png",
+              purpose: "maskable",
+            },
+          ],
+        },
+        injectManifest: {
+          globPatterns: ["**/*.{js,css,html,ico,png,svg,webmanifest}"],
+        },
+        devOptions: {
+          enabled: true,
+          type: "module",
+        },
+      }),
+    ],
   };
 });

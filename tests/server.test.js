@@ -10,6 +10,12 @@ import {
   verifyAdminToken,
 } from "../server/src/utils/security.js";
 import { safeMediaUrl, safeProductImageUrl } from "../server/src/utils/validators.js";
+import {
+  sanitizeObject,
+  validatePushPayload,
+  validateSubscription,
+  verifyAdminPushAuth,
+} from "../api/push/_lib/pushServer.js";
 
 const TEST_SECRET = "test-jwt-secret-must-be-at-least-32-chars";
 const TEST_ADMIN_PASSWORD = "test-desk-password";
@@ -150,4 +156,49 @@ test("Express API enforces JWT auth on admin routes and issues token on valid lo
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test("push validation enforces https endpoints, bounds, and blocks unsafe URLs", () => {
+  const validSub = {
+    endpoint: "https://fcm.googleapis.com/fcm/send/example-token-123456",
+    keys: {
+      p256dh: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM",
+      auth: "tBHItJI5svbpez7KI4CCXg",
+    },
+  };
+  const checked = validateSubscription(validSub);
+  assert.equal(checked.endpoint, validSub.endpoint);
+
+  assert.throws(() => validateSubscription({ ...validSub, endpoint: "http://insecure.example/sub" }));
+  assert.throws(() => validateSubscription({ ...validSub, keys: { p256dh: "short", auth: "x" } }));
+
+  const validPayload = validatePushPayload({
+    title: "New Drop",
+    body: "Fresh linen arrivals are live.",
+    image: "https://images.unsplash.com/photo-1",
+    url: "/product/prd_linen_shirt",
+  });
+  assert.equal(validPayload.url, "/product/prd_linen_shirt");
+  assert.throws(() => validatePushPayload({ title: "A".repeat(81), body: "ok" }));
+  assert.throws(() => validatePushPayload({ title: "ok", body: "B".repeat(201) }));
+  assert.throws(() => validatePushPayload({ title: "ok", body: "ok", image: "javascript:alert(1)" }));
+  assert.throws(() => validatePushPayload({ title: "ok", body: "ok", url: "https://evil.example/phish" }));
+
+  const polluted = JSON.parse('{"title":"Hi","__proto__":{"admin":true}}');
+  const clean = sanitizeObject(polluted);
+  assert.equal(Object.hasOwn(clean, "__proto__"), false);
+  assert.equal(Object.prototype.admin, undefined);
+});
+
+test("verifyAdminPushAuth enforces constant-time secret matching", () => {
+  const envMock = { ADMIN_PUSH_SECRET: "push-secret-1234567890" };
+  assert.equal(
+    verifyAdminPushAuth({ headers: { "x-admin-push-secret": "push-secret-1234567890" } }, envMock).ok,
+    true,
+  );
+  assert.equal(
+    verifyAdminPushAuth({ headers: { "x-admin-push-secret": "wrong-secret" } }, envMock).ok,
+    false,
+  );
+  assert.equal(verifyAdminPushAuth({ headers: {} }, envMock).ok, false);
 });

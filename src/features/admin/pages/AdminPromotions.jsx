@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
+import { Bell } from "lucide-react";
 import Input, { Select, TextArea } from "../../../components/common/Input";
 import Button from "../../../components/common/Button";
 import Toggle from "../../../components/common/Toggle";
+import PushBroadcastCard from "../components/PushBroadcastCard";
 import { AnnouncementStrip } from "../../storefront/components/AnnouncementBar";
 import { PromoOfferDialog } from "../../storefront/components/PromoOfferModal";
 import { usePromotions } from "../../../context/PromotionContext";
@@ -20,6 +22,12 @@ export default function AdminPromotions() {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [preview, setPreview] = useState(false);
+  const [draftOffer, setDraftOffer] = useState(null);
+
+  const loadOfferIntoPush = (offer) => {
+    setDraftOffer({ ...offer, stamp: Date.now() });
+    document.getElementById("push-broadcast")?.scrollIntoView({ behavior: "smooth" });
+  };
 
   useEffect(() => setForm(promotions), [promotions]);
 
@@ -90,6 +98,23 @@ export default function AdminPromotions() {
             ))}
           </Select>
         ) : null}
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={() =>
+            loadOfferIntoPush({
+              title: `${appConfig.appName} Offer`,
+              body: form.announcementBar.message || "Check out our latest offer.",
+              image: "",
+              targetType: form.announcementBar.ctaTarget === "category" ? "category" : "catalog",
+              targetCategory: form.announcementBar.ctaCategory || appConfig.categories[0],
+            })
+          }
+        >
+          <Bell size={14} />
+          Push this offer
+        </Button>
       </section>
 
       <section className="space-y-4 rounded-3xl border border-line bg-foam p-5">
@@ -142,7 +167,31 @@ export default function AdminPromotions() {
             ))}
           </Select>
         </div>
-        <Button variant="secondary" onClick={() => setPreview(true)}>Preview modal</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => setPreview(true)}>Preview modal</Button>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() =>
+              loadOfferIntoPush({
+                title: form.promoModal.headline || `${appConfig.appName} Special Offer`,
+                body: form.promoModal.description || form.promoModal.highlight || "Open the shop to view this offer.",
+                image: form.promoModal.image || "",
+                targetType:
+                  form.promoModal.ctaTarget === "product"
+                    ? "product"
+                    : form.promoModal.ctaTarget === "category"
+                      ? "category"
+                      : "catalog",
+                targetCategory: form.promoModal.ctaCategory || appConfig.categories[0],
+                targetProductId: form.promoModal.ctaProductId || "",
+              })
+            }
+          >
+            <Bell size={15} />
+            Push this offer
+          </Button>
+        </div>
       </section>
 
       <section className="flex items-center justify-between gap-4 rounded-3xl border border-line bg-foam p-5">
@@ -165,6 +214,7 @@ export default function AdminPromotions() {
       </section>
 
       <Button disabled={pending} onClick={() => persist(form)}>{pending ? "Saving" : "Save promotions"}</Button>
+      <PushBroadcastCard products={products} draftOffer={draftOffer} />
       <PromoOfferDialog config={form.promoModal} open={preview} onClose={() => setPreview(false)} />
     </div>
   );

@@ -19,8 +19,8 @@ This is a Vite React SPA with a PWA. There is no backend in this repo yet. Phase
 
 ## 2. What `vercel.json` does
 
-1. **SPA rewrites.** A refresh on `/admin`, `/admin/promotions`, `/admin/hero`, or `/product/:id` serves `index.html` instead of `404`. Vercel still serves real files in `dist` (JS, CSS, images, `sw.js`) before the rewrite.
-2. **PWA freshness.** `sw.js` is `no-cache, no-store, must-revalidate`. `manifest.webmanifest` is `no-cache, must-revalidate` and `application/manifest+json`.
+1. **SPA rewrites.** A refresh on `/admin`, `/admin/promotions`, `/admin/hero`, or `/product/:id` serves `index.html` instead of `404`. `/api/(.*)` is explicitly excluded (`source: "/((?!api/).*)"`) so Vercel Serverless routes under `/api/push/*` return JSON instead of `index.html`. Vercel still serves real files in `dist` (JS, CSS, images, `sw.js`) before the rewrite.
+2. **PWA freshness.** Both `sw.js` and `manifest.webmanifest` are served with `no-cache, no-store, must-revalidate` so installed PWAs always detect new deployments cleanly.
 3. **Headers.** `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`, and a Permissions-Policy that turns off camera, microphone, and geolocation. `SAMEORIGIN` stops other sites from framing the shop. The shop can still embed YouTube nocookie films, because those frames are outgoing.
 
 Do not put secrets in `vercel.json`.
@@ -77,8 +77,17 @@ API switch:
 
 - `VITE_USE_REMOTE_API` — `false` until Phase 2 is live, then `true`
 - `VITE_API_BASE_URL`
+- `VITE_VAPID_PUBLIC_KEY` — public key only (generated via `npm run generate:vapid`)
 
-Never prefix `MONGODB_URI`, `JWT_SECRET`, or private API keys with `VITE_`. Those stay on the Phase 2 server.
+Backend-only Vercel Environment Variables (NEVER prefix with `VITE_`):
+
+- `VAPID_PUBLIC_KEY`
+- `VAPID_PRIVATE_KEY`
+- `VAPID_SUBJECT` (e.g. `mailto:hdexpress965@gmail.com`)
+- `MONGODB_URI`
+- `ADMIN_PUSH_SECRET` (random secret for authenticating `/api/push/stats` and `/api/push/send`)
+
+Never prefix `MONGODB_URI`, `JWT_SECRET`, `VAPID_PRIVATE_KEY`, `ADMIN_PUSH_SECRET`, or private API keys with `VITE_`. Those stay on the server only.
 
 After any `VITE_*` change in Vercel, redeploy. Vite does not read those values at runtime.
 

@@ -118,3 +118,7 @@ Enforced `safeMediaUrl` on promo modal banner images in `src/services/promotionS
 ### 2026-12-20 — Phase 2 Express + MongoDB Atlas API
 
 Added `server/` backend with Mongoose schemas matching `docs/MONGODB_ATLAS_SCHEMA.md`, `helmet`, strict `CORS_ORIGINS` allowlist, recursive `sanitizeMiddleware`, `constantTimePasswordMatch` (`crypto.timingSafeEqual`), HS256-allowlisted JWT auth (`verifyAdminToken`), per-IP login rate limiter, atomic stock decrement with compensation rollback on `POST /api/orders`, and server-side media URL validation. Backend secrets (`MONGODB_URI`, `JWT_SECRET`, `ADMIN_PASSWORD`) live exclusively in gitignored `server/.env`. Frontend `apiClient` attaches Bearer tokens from `sessionStorage`, sanitizes API JSON responses, and clears tokens on `401`.
+
+### 2026-12-20 — PWA update prompt & Web Push API
+
+Switched PWA service worker to `injectManifest` (`src/sw.js`) with `registerType: "prompt"` and excluded `/api/` from SPA fallback rewrites in `vercel.json`. Added Vercel Serverless push routes (`api/push/{subscribe,unsubscribe,stats,send}.js` + `_lib/pushServer.js`) with `https://` endpoint validation, prototype-pollution stripping (`sanitizeObject`), constant-time `ADMIN_PUSH_SECRET` auth (`crypto.timingSafeEqual`), HS256 JWT fallback verification, strict title/body length bounds (80/200 chars), safe `image`/`url` validation, and automatic pruning of expired (`404`/`410`) push subscriptions. Only `VITE_VAPID_PUBLIC_KEY` is exposed to the frontend.

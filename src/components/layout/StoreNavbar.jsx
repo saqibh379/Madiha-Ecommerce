@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Shield, ShoppingBag } from "lucide-react";
 import SearchField from "../common/SearchField";
+import { NotificationBellButton } from "./NotificationOptIn";
 import brandLogo from "../../assets/brand/logo-horizontal.png";
 import { useCart } from "../../context/CartContext";
 import { useSettings } from "../../context/SettingsContext";
@@ -30,7 +31,7 @@ export default function StoreNavbar() {
   return (
     <header className="glass z-40">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4">
-        <Link to="/" aria-label={settings.storeName} className="inline-flex shrink-0 items-center">
+        <Link to="/" aria-label={settings.storeName} className="mr-auto inline-flex shrink-0 items-center md:mr-0">
           <img
             src={brandLogo}
             alt={settings.storeName}
@@ -46,9 +47,10 @@ export default function StoreNavbar() {
             name="nav-search"
           />
         </form>
+        <NotificationBellButton />
         <Link
           to="/admin"
-          className="ml-auto inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm leading-5 text-muted hover:bg-sand hover:text-ink md:ml-0"
+          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-2 text-sm leading-5 text-muted hover:bg-sand hover:text-ink sm:px-3"
         >
           <Shield size={16} />
           <span className="hidden sm:inline">Desk</span>

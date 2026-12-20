@@ -11,6 +11,12 @@ import { createSettingsRouter } from "./routes/settingsRoutes.js";
 import { createPromotionRouter } from "./routes/promotionRoutes.js";
 import { createHeroRouter } from "./routes/heroRoutes.js";
 import { createOrderRouter } from "./routes/orderRoutes.js";
+import {
+  handleSend as handlePushSend,
+  handleStats as handlePushStats,
+  handleSubscribe as handlePushSubscribe,
+  handleUnsubscribe as handlePushUnsubscribe,
+} from "../../api/push/_lib/pushServer.js";
 
 export function createApp(overrides = {}) {
   const config = { ...env, ...overrides };
@@ -55,6 +61,11 @@ export function createApp(overrides = {}) {
   app.use("/api/promotions", createPromotionRouter({ config, requireAdmin }));
   app.use("/api/hero", createHeroRouter({ config, requireAdmin }));
   app.use("/api/orders", createOrderRouter({ config, requireAdmin }));
+
+  app.post("/api/push/subscribe", (req, res) => handlePushSubscribe(req, res));
+  app.post("/api/push/unsubscribe", (req, res) => handlePushUnsubscribe(req, res));
+  app.get("/api/push/stats", (req, res) => handlePushStats(req, res));
+  app.post("/api/push/send", (req, res) => handlePushSend(req, res));
 
   app.use((_req, res) => {
     res.status(404).json({ message: "Route not found." });

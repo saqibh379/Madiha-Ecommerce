@@ -6,6 +6,7 @@ import HeroBanner from "../components/HeroBanner";
 import CategoryBar from "../components/CategoryBar";
 import ProductGrid from "../components/ProductGrid";
 import ProductDetailModal from "../components/ProductDetailModal";
+import { NotificationOptInCard } from "../../../components/layout/NotificationOptIn";
 import { useProducts } from "../../../context/ProductContext";
 import { useDebounce } from "../../../hooks/useDebounce";
 
@@ -93,6 +94,7 @@ export default function HomePage() {
           <CategoryBar />
           {error ? <p className="text-sm text-clay">{error}</p> : null}
           <ProductGrid products={visible} loading={loading} onQuickView={setActive} filterKey={`${category}|${sort}`} />
+          <NotificationOptInCard />
         </div>
       </section>
       <ProductDetailModal product={active} onClose={() => setActive(null)} />

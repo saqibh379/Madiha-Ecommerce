@@ -19,6 +19,7 @@ export default function AdminProducts() {
   const [editing, setEditing] = useState(null);
   const [formOpen, setFormOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState(null);
+  const [pushNotice, setPushNotice] = useState(null);
   const debounced = useDebounce(search, 200);
 
   const visible = useMemo(() => {
@@ -61,6 +62,11 @@ export default function AdminProducts() {
           New piece
         </Button>
       </div>
+      {pushNotice ? (
+        <p className={`rounded-2xl border border-line bg-foam px-4 py-2.5 text-sm ${pushNotice.tone === "clay" ? "text-clay" : "text-moss"}`}>
+          {pushNotice.text}
+        </p>
+      ) : null}
       <div className="flex gap-2">
         <button type="button" onClick={() => setFeaturedOnly(false)} className={`rounded-full px-4 py-2 text-sm leading-5 transition-colors duration-200 ${featuredOnly ? "bg-foam ring-1 ring-line" : "bg-ink text-foam"}`}>
           All pieces
@@ -91,6 +97,7 @@ export default function AdminProducts() {
         product={editing}
         onClose={() => setFormOpen(false)}
         onSubmit={save}
+        onPushResult={setPushNotice}
       />
       <Modal open={Boolean(pendingDelete)} onClose={() => setPendingDelete(null)} title="Remove this piece?">
         <p className="text-sm text-muted">

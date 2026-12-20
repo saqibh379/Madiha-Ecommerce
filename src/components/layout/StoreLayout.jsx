@@ -5,6 +5,7 @@ import StoreNavbar from "./StoreNavbar";
 import MobileBottomNav from "./MobileBottomNav";
 import Footer from "./Footer";
 import PWAInstallBanner from "./PWAInstallBanner";
+import PWAUpdatePrompt from "./PWAUpdatePrompt";
 import FloatingCartBar from "./FloatingCartBar";
 import CartDrawer from "../../features/cart/CartDrawer";
 import AnnouncementBar from "../../features/storefront/components/AnnouncementBar";
@@ -19,6 +20,7 @@ export default function StoreLayout() {
   const showCartBar = count > 0 && !isOpen;
   const cartBar = usePresence(showCartBar, 280);
   const [online, setOnline] = useState(() => navigator.onLine);
+  const [updateBannerVisible, setUpdateBannerVisible] = useState(false);
 
   useEffect(() => {
     const on = () => setOnline(true);
@@ -59,7 +61,11 @@ export default function StoreLayout() {
       <MobileBottomNav />
       <CartDrawer />
       <FloatingCartBar mounted={cartBar.mounted} visible={cartBar.visible} />
-      <PWAInstallBanner hidden={cartBar.mounted || isOpen} />
+      <PWAUpdatePrompt
+        hasCartBar={cartBar.mounted && !isOpen}
+        onVisibilityChange={setUpdateBannerVisible}
+      />
+      <PWAInstallBanner hidden={cartBar.mounted || isOpen || updateBannerVisible} />
       <StorePromoModal />
     </div>
   );
