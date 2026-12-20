@@ -1,0 +1,140 @@
+# Vercel deployment and custom domain
+
+Read this file with `SECURITY.md` and `.env.example` before preparing or deploying Madiha to Vercel. Never commit `.env`, `.vercel`, API tokens, or credentials.
+
+This is a Vite React SPA with a PWA. There is no backend in this repo yet. Phase 1 talks only to the browser. `VITE_*` values are baked into the JavaScript bundle at build time.
+
+## 1. Build profile
+
+| Setting | Value |
+| --- | --- |
+| Framework preset | Vite |
+| Root directory | `./` |
+| Install command | `npm install` |
+| Build command | `npm run build` |
+| Output directory | `dist` |
+| Node.js | `20.x` (`engines` in `package.json`) |
+
+`vercel.json` in the project root sets the framework, build, output, SPA rewrites, service-worker cache headers, and security headers.
+
+## 2. What `vercel.json` does
+
+1. **SPA rewrites.** A refresh on `/admin`, `/admin/promotions`, `/admin/hero`, or `/product/:id` serves `index.html` instead of `404`. Vercel still serves real files in `dist` (JS, CSS, images, `sw.js`) before the rewrite.
+2. **PWA freshness.** `sw.js` is `no-cache, no-store, must-revalidate`. `manifest.webmanifest` is `no-cache, must-revalidate` and `application/manifest+json`.
+3. **Headers.** `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`, and a Permissions-Policy that turns off camera, microphone, and geolocation. `SAMEORIGIN` stops other sites from framing the shop. The shop can still embed YouTube nocookie films, because those frames are outgoing.
+
+Do not put secrets in `vercel.json`.
+
+## 3. Environment variables
+
+Copy names from `.env.example` into **Vercel → Project → Settings → Environment Variables** for **Production** and **Preview**. Use the shop's real values. Do not paste this file's examples into Git.
+
+Store and PWA:
+
+- `VITE_STORE_NAME`
+- `VITE_STORE_SHORT_NAME`
+- `VITE_STORE_TAGLINE`
+- `VITE_THEME_COLOR`
+
+Commerce and WhatsApp:
+
+- `VITE_CURRENCY_SYMBOL`
+- `VITE_CURRENCY_CODE`
+- `VITE_DELIVERY_FEE`
+- `VITE_FREE_DELIVERY_THRESHOLD`
+- `VITE_LOW_STOCK_THRESHOLD`
+- `VITE_WHATSAPP_NUMBER`
+- `VITE_WHATSAPP_GREETING`
+
+Admin and seeding:
+
+- `VITE_ADMIN_PASSWORD` (Phase 1 only; it is bundled into the frontend. Do not use a production secret. See `SECURITY.md`.)
+- `VITE_SEED_DEFAULT_PRODUCTS`
+- `VITE_STORAGE_PREFIX`
+- `VITE_ENV_SEED_VERSION`
+
+Promotions and sliders:
+
+- `VITE_ANNOUNCEMENT_ACTIVE`
+- `VITE_ANNOUNCEMENT_TEXT`
+- `VITE_ANNOUNCEMENT_CTA`
+- `VITE_ANNOUNCEMENT_TONE`
+- `VITE_PROMO_MODAL_ACTIVE`
+- `VITE_PROMO_MODAL_BADGE`
+- `VITE_PROMO_MODAL_TITLE`
+- `VITE_PROMO_MODAL_DESC`
+- `VITE_PROMO_MODAL_CTA`
+- `VITE_PROMO_MODAL_DELAY_MS`
+- `VITE_PROMO_MODAL_FREQUENCY`
+- `VITE_FEATURED_SECTION_ACTIVE`
+- `VITE_HERO_MODE`
+- `VITE_HERO_AUTO_SLIDE`
+- `VITE_HERO_SLIDE_INTERVAL_MS`
+- `VITE_PRODUCT_AUTO_SLIDE`
+- `VITE_PRODUCT_SLIDE_INTERVAL_MS`
+
+API switch:
+
+- `VITE_USE_REMOTE_API` — `false` until Phase 2 is live, then `true`
+- `VITE_API_BASE_URL`
+
+Never prefix `MONGODB_URI`, `JWT_SECRET`, or private API keys with `VITE_`. Those stay on the Phase 2 server.
+
+After any `VITE_*` change in Vercel, redeploy. Vite does not read those values at runtime.
+
+## 4. Deploy workflow
+
+Deploy only when the user gives a Vercel account email, a project URL, or a direct deploy request. Agents cannot complete email or OAuth login. Stop and ask the user to open the verification link.
+
+### Pre-flight
+
+1. `vercel.json` exists and is valid JSON.
+2. `npm run build` finishes with no Vite or PWA errors.
+3. `.gitignore` ignores `.env`, `.env.local`, `.vercel`, `node_modules`, and `dist`.
+
+### GitHub (preferred)
+
+1. Push the repo without `.env` or `.vercel`.
+2. Vercel Dashboard → Add New Project → Import Git Repository.
+3. Confirm Vite: build `npm run build`, output `dist`.
+4. Add the variables from section 3, then Deploy.
+5. Later pushes to `main` deploy production.
+
+### CLI
+
+1. `npx vercel --version`
+2. `npx vercel login <user-email>` — wait for the user to verify the email.
+3. `npx vercel link` — match the project name or URL the user gave.
+4. Add variables in the dashboard, or `npx vercel env add <KEY> production`. Do not echo secret values into the chat or the shell history if it can be avoided.
+5. `npx vercel --prod`
+
+## 5. Custom domain
+
+Ask for the purchased domain before changing DNS. Do not invent an A record. Read the values Vercel shows for this project.
+
+1. `npx vercel domains add <domain>` and `npx vercel domains add www.<domain>`, or add both under Project → Settings → Domains.
+2. `npx vercel domains inspect <domain>` and copy the A record for the apex and the CNAME for `www` exactly as Vercel prints them.
+3. At GoDaddy, Namecheap, or Cloudflare, delete parked A records and any old `www` CNAME, then save the new records.
+4. Wait until `npx vercel domains inspect <domain>` (or the Domains panel) says Valid Configuration and automatic HTTPS is on.
+5. In Vercel, set one canonical host: `www` to apex, or apex to `www`, with a `308` redirect.
+6. After the live HTTPS URL is known, update CORS allowlists and the deployment note in `SECURITY.md`. Do not hardcode a domain before it exists.
+
+## 6. Phase 2
+
+When Express and MongoDB Atlas are live:
+
+- Set `VITE_API_BASE_URL` to `https://api.<domain>/api` (or the real backend HTTPS URL) and `VITE_USE_REMOTE_API` to `true`, then redeploy.
+- Backend CORS must allow only `https://<domain>` and `https://www.<domain>`. Do not use `*` with credentials.
+- Keep `MONGODB_URI` and `JWT_SECRET` on the server only.
+
+## 7. After deploy
+
+- [ ] `/` loads over HTTPS with no console errors.
+- [ ] Refresh on `/admin`, `/admin/promotions`, and `/admin/hero` does not 404.
+- [ ] `manifest.webmanifest` and `sw.js` return `200`. The install banner can appear on HTTPS.
+- [ ] Hero slider, product row, floating cart bar, and WhatsApp checkout work at `375px` and on desktop.
+- [ ] Apex and `www` both resolve with a valid certificate, and one redirects to the other.
+
+## 8. Log
+
+2026-12-05: Added `vercel.json`, Node `20.x` in `package.json`, and `.vercel` to `.gitignore`. No Vercel login or production deploy was run. No custom domain was supplied.

@@ -1,5 +1,6 @@
 import { Pencil, Star, Trash2 } from "lucide-react";
 import Badge from "../../../components/common/Badge";
+import ProductImage from "../../../components/common/ProductImage";
 import { formatPrice } from "../../../utils/currency";
 import QuickStockEditor from "./QuickStockEditor";
 
@@ -23,8 +24,18 @@ export default function ProductTable({ products, currency, onEdit, onDelete, onQ
           {products.map((product) => (
             <tr key={product._id} className="border-b border-line last:border-0">
               <td className="px-4 py-4">
-                <p className="font-medium">{product.name}</p>
-                <p className="text-xs text-muted">{product.category} · {product.sku}</p>
+                <div className="flex items-center gap-3">
+                  <ProductImage
+                    src={product.images?.[0]}
+                    alt={product.name}
+                    fit={product.imageFit}
+                    className="h-12 w-10 shrink-0 rounded-lg border border-line"
+                  />
+                  <div className="min-w-0">
+                    <p className="font-medium">{product.name}</p>
+                    <p className="text-xs text-muted">{product.category} · {product.sku}</p>
+                  </div>
+                </div>
               </td>
               <td className="px-4 py-4">
                 <div className="flex flex-wrap gap-2">

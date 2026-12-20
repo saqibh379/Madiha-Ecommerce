@@ -22,8 +22,8 @@ export default function CategoryBar() {
             key={category}
             type="button"
             onClick={() => select(category)}
-            className={`shrink-0 rounded-full px-4 py-2 text-sm ${
-              selected ? "bg-ink text-foam" : "bg-foam text-ink ring-1 ring-line"
+            className={`shrink-0 rounded-full px-4 py-2 text-sm leading-5 transition-colors duration-200 ease-out ${
+              selected ? "bg-ink text-foam" : "bg-foam text-ink ring-1 ring-line hover:bg-sand"
             }`}
           >
             {category}

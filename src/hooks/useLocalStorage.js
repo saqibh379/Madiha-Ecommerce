@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
+import { sanitizeStored } from "../utils/security";
 
 export function useLocalStorage(key, initialValue) {
   const [value, setValue] = useState(() => {
     try {
       const raw = localStorage.getItem(key);
-      return raw == null ? initialValue : JSON.parse(raw);
+      return raw == null ? initialValue : sanitizeStored(JSON.parse(raw));
     } catch {
       return initialValue;
     }

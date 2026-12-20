@@ -32,6 +32,7 @@ const productSchema = new mongoose.Schema(
     compareAtPrice: { type: Number, default: null, min: 0 },
     stock: { type: Number, required: true, min: 0 },
     images: { type: [String], default: [] },
+    imageFit: { type: String, enum: ["cover", "contain"], default: "cover" },
     featured: { type: Boolean, default: false },
     isFeatured: { type: Boolean, default: false, index: true },
     offerBadge: { type: String, default: "" },
@@ -73,6 +74,7 @@ Create and update payload:
   "sku": "MAD-APP-014",
   "description": "A relaxed shirt in garment-washed linen.",
   "images": ["https://images.example.com/linen.jpg"],
+  "imageFit": "cover",
   "featured": true,
   "isFeatured": true,
   "offerBadge": "15% Off",
@@ -124,6 +126,60 @@ const promotionSchema = new mongoose.Schema(
 | PUT | `/api/promotions` | `updatePromotions` | promotion config |
 
 Return the same nested shape the desk edits: `announcementBar`, `promoModal`, and `featuredSectionEnabled`, plus `_id` and `updatedAt`. The shop hides the bar, the popup, and the featured section when their active flags are false.
+
+## Hero and product slider
+
+Collection: `hero`. One document, fixed id `hero_store`. Media URLs are `http`, `https`, or a root-relative `/` path. Reject `javascript:` and `data:` before save. YouTube films are stored as the original URL; the shop builds a `youtube-nocookie.com` embed from an allowlisted host and an 11-character id.
+
+```js
+const heroSlideSchema = new mongoose.Schema(
+  {
+    id: { type: String, default: "" },
+    isActive: { type: Boolean, default: true },
+    order: { type: Number, default: 0 },
+    mediaType: { type: String, enum: ["image", "video"], default: "image" },
+    mediaUrl: { type: String, default: "" },
+    posterUrl: { type: String, default: "" },
+    eyebrow: { type: String, default: "" },
+    title: { type: String, default: "" },
+    subtitle: { type: String, default: "" },
+    primaryCtaLabel: { type: String, default: "" },
+    primaryCtaTarget: { type: String, enum: ["catalog", "category", "product"], default: "catalog" },
+    primaryCtaCategory: { type: String, default: "" },
+    secondaryCtaLabel: { type: String, default: "" },
+    secondaryCtaCategory: { type: String, default: "" },
+    linkedProductId: { type: String, default: "" },
+  },
+  { _id: false }
+);
+
+const heroSchema = new mongoose.Schema(
+  {
+    _id: { type: String, default: "hero_store" },
+    mode: { type: String, enum: ["slides", "video"], default: "slides" },
+    autoSlide: { type: Boolean, default: true },
+    slideIntervalMs: { type: Number, enum: [3000, 5000, 7000, 10000], default: 5000 },
+    video: { type: heroSlideSchema, default: () => ({}) },
+    slides: { type: [heroSlideSchema], default: [] },
+    productSlider: {
+      autoSlide: { type: Boolean, default: true },
+      intervalMs: { type: Number, enum: [2500, 3500, 4000, 6000], default: 3500 },
+      source: { type: String, enum: ["featured", "all"], default: "featured" },
+    },
+  },
+  { timestamps: true }
+);
+```
+
+| Method | Path | Service method | Success |
+| --- | --- | --- | --- |
+| GET | `/api/hero` | `getHero` | hero config |
+| PUT | `/api/hero` | `updateHero` | hero config |
+| POST | `/api/hero/slides` | create slide, return hero config | hero config |
+| PATCH | `/api/hero/slides/:id` | patch one slide, return hero config | hero config |
+| DELETE | `/api/hero/slides/:id` | remove one slide, return hero config | hero config |
+
+Phase 1 stores the whole document locally and writes it with `PUT /api/hero` when the remote switch is on. The slide routes are the Phase 2 shape for the same fields. Inactive slides stay in the document and are omitted from the shop rotation.
 
 ## Store settings
 

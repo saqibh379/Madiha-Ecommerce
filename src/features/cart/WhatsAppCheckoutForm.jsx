@@ -16,7 +16,16 @@ export default function WhatsAppCheckoutForm({ disabled, onSubmit }) {
     event.preventDefault();
     setError("");
     if (form.name.trim().length < 2) return setError("Add the name for the order.");
-    if (form.phone.trim().length < 7) return setError("Add a phone number we can reply to.");
+    const phoneTrimmed = form.phone.trim();
+    const phoneDigits = phoneTrimmed.replace(/\D/g, "");
+    if (
+      phoneTrimmed.length > 32 ||
+      phoneDigits.length < 7 ||
+      phoneDigits.length > 15 ||
+      /[^\d+\s()-]/.test(phoneTrimmed)
+    ) {
+      return setError("Enter a valid phone number with at least 7 digits.");
+    }
     if (form.address.trim().length < 6) return setError("Add a delivery address.");
     setPending(true);
     try {
@@ -30,7 +39,7 @@ export default function WhatsAppCheckoutForm({ disabled, onSubmit }) {
   };
 
   return (
-    <form onSubmit={submit} className="space-y-3">
+    <form onSubmit={submit} className="space-y-4">
       <Input label="Name" name="name" value={form.name} onChange={set("name")} autoComplete="name" />
       <Input label="Phone" name="phone" value={form.phone} onChange={set("phone")} autoComplete="tel" />
       <Input label="City" name="city" value={form.city} onChange={set("city")} />

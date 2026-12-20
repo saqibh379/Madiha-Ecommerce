@@ -70,7 +70,7 @@ export default function AdminPromotions() {
         </div>
         <AnnouncementStrip bar={form.announcementBar} onCta={() => {}} />
         <Input label="Message" name="barMessage" value={form.announcementBar.message} onChange={(event) => setBar("message", event.target.value)} />
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-3">
           <Input label="Button label" name="barCta" value={form.announcementBar.ctaLabel} onChange={(event) => setBar("ctaLabel", event.target.value)} />
           <Select label="Button action" name="barTarget" value={form.announcementBar.ctaTarget} onChange={(event) => setBar("ctaTarget", event.target.value)}>
             {CTA_TARGETS.filter((item) => item !== "product" && item !== "featured").map((item) => (
@@ -113,7 +113,7 @@ export default function AdminPromotions() {
         <TextArea label="Description" name="modalDescription" value={form.promoModal.description} onChange={(event) => setModal("description", event.target.value)} />
         <Input label="Coupon note" name="highlight" value={form.promoModal.highlight} onChange={(event) => setModal("highlight", event.target.value)} />
         <Input label="Image URL" name="modalImage" value={form.promoModal.image} onChange={(event) => setModal("image", event.target.value)} hint="Leave blank for a quiet fallback." />
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2">
           <Input label="Button label" name="modalCta" value={form.promoModal.ctaLabel} onChange={(event) => setModal("ctaLabel", event.target.value)} />
           <Select label="Button action" name="modalTarget" value={form.promoModal.ctaTarget} onChange={(event) => setModal("ctaTarget", event.target.value)}>
             {CTA_TARGETS.map((item) => (

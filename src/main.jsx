@@ -8,6 +8,7 @@ import { SettingsProvider } from "./context/SettingsContext";
 import { ProductProvider } from "./context/ProductContext";
 import { CartProvider } from "./context/CartContext";
 import { PromotionProvider } from "./context/PromotionContext";
+import { HeroProvider } from "./context/HeroContext";
 import "./index.css";
 
 applyEnvSeed();
@@ -23,9 +24,11 @@ createRoot(document.getElementById("root")).render(
       <SettingsProvider>
         <ProductProvider>
           <PromotionProvider>
+            <HeroProvider>
             <CartProvider>
               <App />
             </CartProvider>
+            </HeroProvider>
           </PromotionProvider>
         </ProductProvider>
       </SettingsProvider>

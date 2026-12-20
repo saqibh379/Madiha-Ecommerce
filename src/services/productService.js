@@ -1,6 +1,8 @@
 import { appConfig } from "../config/appConfig";
 import { apiClient } from "./apiClient";
 import { seedProducts } from "./seedData";
+import { sanitizeStored } from "../utils/security";
+import { safeProductImageUrl, safeProductImageUrlLenient } from "../utils/mediaUrl";
 
 const wait = (ms = 160) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -11,12 +13,20 @@ function clone(value) {
 const seedById = new Map(seedProducts.map((item) => [item._id, item]));
 
 export function normalizeProduct(item, { fillBadgeFromSeed = false } = {}) {
-  const seed = seedById.get(item._id);
-  const isFeatured = Boolean(item.isFeatured ?? item.featured);
+  const source = sanitizeStored(item);
+  const record = source && typeof source === "object" && !Array.isArray(source) ? source : {};
+  const seed = seedById.get(record._id);
+  const isFeatured = Boolean(record.isFeatured ?? record.featured);
   const offerBadge =
-    item.offerBadge == null && fillBadgeFromSeed ? seed?.offerBadge || "" : String(item.offerBadge || "");
+    record.offerBadge == null && fillBadgeFromSeed ? seed?.offerBadge || "" : String(record.offerBadge || "");
+  const images = Array.isArray(record.images)
+    ? record.images.map((entry) => safeProductImageUrlLenient(entry)).filter(Boolean)
+    : [];
+  const imageFit = record.imageFit === "contain" ? "contain" : "cover";
   return {
-    ...item,
+    ...record,
+    images,
+    imageFit,
     isFeatured,
     featured: isFeatured,
     offerBadge,
@@ -31,7 +41,7 @@ function readAll() {
     return initial;
   }
   try {
-    const parsed = JSON.parse(raw);
+    const parsed = sanitizeStored(JSON.parse(raw));
     const list = Array.isArray(parsed) ? parsed : clone(seedProducts);
     return list.map((item) => normalizeProduct(item, { fillBadgeFromSeed: true }));
   } catch {
@@ -40,7 +50,11 @@ function readAll() {
 }
 
 function writeAll(products) {
-  localStorage.setItem(appConfig.storageKeys.products, JSON.stringify(products));
+  try {
+    localStorage.setItem(appConfig.storageKeys.products, JSON.stringify(products));
+  } catch {
+    throw new Error("Browser storage is full. Use an image link or remove older uploaded photos.");
+  }
 }
 
 function slugify(value) {
@@ -68,7 +82,9 @@ function assertProduct(input) {
   const price = Number(input.price);
   const stock = Number(input.stock);
   const description = String(input.description || "").trim();
-  const image = Array.isArray(input.images) ? input.images[0] : input.image;
+  const rawImage = Array.isArray(input.images) ? input.images[0] : input.image;
+  const validatedImage = safeProductImageUrl(rawImage);
+  const imageFit = input.imageFit === "contain" ? "contain" : "cover";
 
   if (name.length < 2) throw new Error("Give the piece a name.");
   if (!appConfig.categories.includes(category)) throw new Error("Choose a valid category.");
@@ -93,7 +109,8 @@ function assertProduct(input) {
     description,
     compareAtPrice,
     sku: String(input.sku || "").trim(),
-    images: [String(image || "").trim()].filter(Boolean),
+    images: validatedImage ? [validatedImage] : [],
+    imageFit,
     isFeatured: Boolean(input.isFeatured ?? input.featured),
     featured: Boolean(input.isFeatured ?? input.featured),
     offerBadge: String(input.offerBadge || "").trim().slice(0, 32),
@@ -112,7 +129,7 @@ export async function getProducts() {
 }
 
 export async function getById(id) {
-  if (appConfig.useRemoteApi) return apiClient.get(`/api/products/${id}`);
+  if (appConfig.useRemoteApi) return normalizeProduct(await apiClient.get(`/api/products/${id}`));
   await wait(80);
   const product = readAll().find((item) => item._id === id);
   if (!product) {
@@ -218,7 +235,9 @@ export async function toggleFeatured(id, isFeatured) {
 
 export async function resetToSeed() {
   if (appConfig.useRemoteApi) {
-    throw new Error("Sample data can only be restored while the local catalog is in use.");
+    const data = await apiClient.post("/api/products/reset", {});
+    const list = Array.isArray(data) ? data : data.products || [];
+    return list.map((item) => normalizeProduct(item));
   }
   await wait();
   writeAll(clone(seedProducts));

@@ -5,13 +5,19 @@ import StoreNavbar from "./StoreNavbar";
 import MobileBottomNav from "./MobileBottomNav";
 import Footer from "./Footer";
 import PWAInstallBanner from "./PWAInstallBanner";
+import FloatingCartBar from "./FloatingCartBar";
 import CartDrawer from "../../features/cart/CartDrawer";
 import AnnouncementBar from "../../features/storefront/components/AnnouncementBar";
 import StorePromoModal from "../../features/storefront/components/PromoOfferModal";
 import { useSettings } from "../../context/SettingsContext";
+import { useCart } from "../../context/CartContext";
+import { usePresence } from "../../hooks/usePresence";
 
 export default function StoreLayout() {
   const { settings } = useSettings();
+  const { count, isOpen } = useCart();
+  const showCartBar = count > 0 && !isOpen;
+  const cartBar = usePresence(showCartBar, 280);
   const [online, setOnline] = useState(() => navigator.onLine);
 
   useEffect(() => {
@@ -26,7 +32,13 @@ export default function StoreLayout() {
   }, []);
 
   return (
-    <div className="min-h-screen pb-20 md:pb-0">
+    <div
+      className={`min-h-screen transition-[padding-bottom] duration-300 ease-out ${
+        count > 0
+          ? "pb-[calc(10.25rem+env(safe-area-inset-bottom))] md:pb-28"
+          : "pb-20 md:pb-0"
+      }`}
+    >
       <div className="sticky top-0 z-40">
         <AnnouncementBar />
         <StoreNavbar />
@@ -46,7 +58,8 @@ export default function StoreLayout() {
       <Footer />
       <MobileBottomNav />
       <CartDrawer />
-      <PWAInstallBanner />
+      <FloatingCartBar mounted={cartBar.mounted} visible={cartBar.visible} />
+      <PWAInstallBanner hidden={cartBar.mounted || isOpen} />
       <StorePromoModal />
     </div>
   );

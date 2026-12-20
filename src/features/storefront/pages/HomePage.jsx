@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Search } from "lucide-react";
 import FeaturedCollection from "../components/FeaturedCollection";
+import SearchField from "../../../components/common/SearchField";
 import HeroBanner from "../components/HeroBanner";
 import CategoryBar from "../components/CategoryBar";
 import ProductGrid from "../components/ProductGrid";
@@ -11,7 +11,7 @@ import { useDebounce } from "../../../hooks/useDebounce";
 
 export default function HomePage() {
   const { products, loading, error } = useProducts();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const category = params.get("category") || "All";
   const queryParam = params.get("q") || "";
   const [search, setSearch] = useState(queryParam);
@@ -19,6 +19,17 @@ export default function HomePage() {
   useEffect(() => {
     setSearch(queryParam);
   }, [queryParam]);
+
+  const handleSearchChange = (nextValue) => {
+    setSearch(nextValue);
+    const trimmed = nextValue.trim();
+    if ((params.get("q") || "") !== trimmed) {
+      const next = new URLSearchParams(params);
+      if (trimmed) next.set("q", trimmed);
+      else next.delete("q");
+      setParams(next, { replace: true });
+    }
+  };
   const [sort, setSort] = useState("featured");
   const [active, setActive] = useState(null);
   const debounced = useDebounce(search, 250);
@@ -42,42 +53,46 @@ export default function HomePage() {
     return sorted;
   }, [products, category, debounced, sort]);
 
-  const featured = products.find((product) => (product.isFeatured ?? product.featured) && product.stock > 0) || products[0];
-
   return (
     <main>
-      <HeroBanner product={featured} />
+      <HeroBanner onQuickView={setActive} />
       <FeaturedCollection onQuickView={setActive} />
       <section id="catalog" className="mx-auto max-w-6xl px-4 pb-8">
-        <div className="flex flex-col gap-4 border-t border-line pt-8">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <p className="text-xs uppercase tracking-[0.18em] text-muted">Catalog</p>
-              <h2 className="font-display text-4xl">The edit</h2>
+        <div className="flex flex-col gap-5 border-t border-line pt-8">
+          <div>
+            <p className="text-xs uppercase leading-4 tracking-[0.18em] text-muted">Catalog</p>
+            <h2 className="mt-2 font-display text-4xl leading-none tracking-tight">The edit</h2>
+          </div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div className="w-full sm:max-w-sm">
+              <SearchField
+                value={search}
+                onChange={(event) => handleSearchChange(event.target.value)}
+                placeholder="Search linen, leather, home"
+                ariaLabel="Filter the edit"
+                name="catalog-search"
+              />
             </div>
-            <label className="text-sm text-muted">
-              Sort
-              <select value={sort} onChange={(event) => setSort(event.target.value)} className="field ml-2 h-10 w-auto">
+            <div className="w-full sm:w-48">
+              <label htmlFor="catalog-sort" className="mb-1.5 block text-sm font-medium leading-5">
+                Sort
+              </label>
+              <select
+                id="catalog-sort"
+                value={sort}
+                onChange={(event) => setSort(event.target.value)}
+                className="field"
+              >
                 <option value="featured">Featured</option>
                 <option value="price-asc">Price, low</option>
                 <option value="price-desc">Price, high</option>
                 <option value="name">Name</option>
               </select>
-            </label>
-          </div>
-          <div className="relative md:max-w-sm">
-            <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-            <input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search linen, leather, home"
-              aria-label="Filter the edit"
-              className="field pl-9"
-            />
+            </div>
           </div>
           <CategoryBar />
           {error ? <p className="text-sm text-clay">{error}</p> : null}
-          <ProductGrid products={visible} loading={loading} onQuickView={setActive} />
+          <ProductGrid products={visible} loading={loading} onQuickView={setActive} filterKey={`${category}|${sort}`} />
         </div>
       </section>
       <ProductDetailModal product={active} onClose={() => setActive(null)} />

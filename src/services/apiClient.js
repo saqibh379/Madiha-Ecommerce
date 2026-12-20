@@ -1,4 +1,5 @@
 import { appConfig } from "../config/appConfig";
+import { sanitizeStored } from "../utils/security";
 
 function resolveUrl(path) {
   const base = String(appConfig.apiBaseUrl || "").replace(/\/$/, "");
@@ -15,19 +16,27 @@ function resolveUrl(path) {
 }
 
 async function request(path, options = {}) {
+  const token = sessionStorage.getItem(appConfig.storageKeys.adminToken);
   const response = await fetch(resolveUrl(path), {
     ...options,
     headers: {
       Accept: "application/json",
       ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(options.headers || {}),
     },
   });
 
   if (response.status === 204) return null;
 
-  const payload = await response.json().catch(() => ({}));
+  const rawPayload = await response.json().catch(() => ({}));
+  const payload = sanitizeStored(rawPayload) ?? {};
+
   if (!response.ok) {
+    if (response.status === 401 && path !== "/api/auth/login") {
+      sessionStorage.removeItem(appConfig.storageKeys.adminToken);
+      sessionStorage.removeItem(appConfig.storageKeys.adminSession);
+    }
     const error = new Error(payload.message || `Request failed (${response.status})`);
     error.status = response.status;
     throw error;

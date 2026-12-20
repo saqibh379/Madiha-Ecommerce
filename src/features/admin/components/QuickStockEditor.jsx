@@ -27,33 +27,39 @@ export default function QuickStockEditor({ product, onSave }) {
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <label className="text-xs text-muted">
-        Stock
-        <input
-          type="number"
-          min="0"
-          value={stock}
-          onChange={(event) => setStock(event.target.value)}
-          className="field ml-1 h-9 w-20"
-          aria-label={`Stock for ${product.name}`}
-        />
+    <div className="flex flex-wrap items-end gap-3">
+      <label className="block" htmlFor={`stock-${product._id}`}>
+        <span className="mb-1.5 block text-sm font-medium leading-5">Stock</span>
+        <div className="w-24">
+          <input
+            id={`stock-${product._id}`}
+            type="number"
+            min="0"
+            value={stock}
+            onChange={(event) => setStock(event.target.value)}
+            className="field"
+            aria-label={`Stock for ${product.name}`}
+          />
+        </div>
       </label>
-      <label className="text-xs text-muted">
-        Price
-        <input
-          type="number"
-          min="0"
-          value={price}
-          onChange={(event) => setPrice(event.target.value)}
-          className="field ml-1 h-9 w-24"
-          aria-label={`Price for ${product.name}`}
-        />
+      <label className="block" htmlFor={`price-${product._id}`}>
+        <span className="mb-1.5 block text-sm font-medium leading-5">Price</span>
+        <div className="w-28">
+          <input
+            id={`price-${product._id}`}
+            type="number"
+            min="0"
+            value={price}
+            onChange={(event) => setPrice(event.target.value)}
+            className="field"
+            aria-label={`Price for ${product.name}`}
+          />
+        </div>
       </label>
-      <Button size="sm" variant="secondary" disabled={!dirty || saving} onClick={save}>
+      <Button size="md" variant="secondary" disabled={!dirty || saving} onClick={save}>
         {saving ? "Saving" : "Save"}
       </Button>
-      {error ? <span className="text-xs text-clay">{error}</span> : null}
+      {error ? <span className="pb-3 text-xs leading-4 text-clay">{error}</span> : null}
     </div>
   );
 }

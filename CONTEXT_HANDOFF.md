@@ -88,3 +88,4 @@ Working tree is the whole app. There is no request to commit. User prefers chat 
 - Do not break storefront, bag/WhatsApp checkout, PWA, or Desk when adding features.
 - User asked for discussion in Roman English. Code, docs, and UI copy stay English.
 - Do not commit unless asked. Do not put secrets in `VITE_` variables.
+- Before auth, input, parser, API, header, crypto, storage, or deploy changes, read and enforce `SECURITY.md`. For Vercel or a custom domain, also read `vercel.md`.

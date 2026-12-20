@@ -21,7 +21,7 @@ const frequencies = ["once_per_session", "always"];
 const tone = text("VITE_ANNOUNCEMENT_TONE", "brand");
 const frequency = text("VITE_PROMO_MODAL_FREQUENCY", "once_per_session");
 const prefix = text("VITE_STORAGE_PREFIX", "madiha_v1_");
-const storeName = text("VITE_STORE_NAME", "Madiha");
+const storeName = text("VITE_STORE_NAME", "MDHexpress");
 const tagline = text("VITE_STORE_TAGLINE", "Modern Essentials, Delivered Fast");
 const currencyCode = text("VITE_CURRENCY_CODE", "PKR").toUpperCase();
 
@@ -39,9 +39,18 @@ export const appConfig = {
   ),
   adminPassword: text("VITE_ADMIN_PASSWORD", "madiha-admin"),
   seedDefaultProducts: flag("VITE_SEED_DEFAULT_PRODUCTS", true),
-  envSeedVersion: text("VITE_ENV_SEED_VERSION", "1"),
+  envSeedVersion: text("VITE_ENV_SEED_VERSION", "2"),
   useRemoteApi: flag("VITE_USE_REMOTE_API", false),
   apiBaseUrl: text("VITE_API_BASE_URL", "http://localhost:5000/api").replace(/\/$/, ""),
+  heroMode: text("VITE_HERO_MODE", "slides") === "video" ? "video" : "slides",
+  heroAutoSlide: flag("VITE_HERO_AUTO_SLIDE", true),
+  heroSlideIntervalMs: [3000, 5000, 7000, 10000].includes(num("VITE_HERO_SLIDE_INTERVAL_MS", 5000))
+    ? num("VITE_HERO_SLIDE_INTERVAL_MS", 5000)
+    : 5000,
+  productAutoSlide: flag("VITE_PRODUCT_AUTO_SLIDE", true),
+  productSlideIntervalMs: [2500, 3500, 4000, 6000].includes(num("VITE_PRODUCT_SLIDE_INTERVAL_MS", 3500))
+    ? num("VITE_PRODUCT_SLIDE_INTERVAL_MS", 3500)
+    : 3500,
   categories: ["Apparel", "Accessories", "Footwear", "Beauty", "Home"],
   storageKeys: {
     products: `${prefix}products`,
@@ -49,8 +58,10 @@ export const appConfig = {
     cart: `${prefix}cart`,
     orders: `${prefix}orders`,
     adminSession: `${prefix}admin_session`,
+    adminToken: `${prefix}admin_token`,
     pwaDismissed: `${prefix}pwa_dismissed`,
     promotions: `${prefix}promotions`,
+    hero: `${prefix}hero`,
     announcementDismiss: `${prefix}announcement_dismissed`,
     promoSeen: `${prefix}promo_seen`,
     envSeedVersion: `${prefix}env_seed_version`,
@@ -59,7 +70,7 @@ export const appConfig = {
     storeName,
     tagline,
     announcement: "",
-    whatsappNumber: text("VITE_WHATSAPP_NUMBER", "923001234567").replace(/\D/g, ""),
+    whatsappNumber: text("VITE_WHATSAPP_NUMBER", "923102708660").replace(/\D/g, ""),
     currency: currencyCode,
     deliveryFee: Math.max(0, num("VITE_DELIVERY_FEE", 250)),
     freeDeliveryThreshold: Math.max(0, num("VITE_FREE_DELIVERY_THRESHOLD", 8000)),
@@ -78,7 +89,7 @@ export const appConfig = {
       isActive: flag("VITE_PROMO_MODAL_ACTIVE", false),
       image: "",
       eyebrow: text("VITE_PROMO_MODAL_BADGE", "Special Offer"),
-      headline: text("VITE_PROMO_MODAL_TITLE", "Welcome to Madiha"),
+      headline: text("VITE_PROMO_MODAL_TITLE", "Welcome to MDHexpress"),
       description: text(
         "VITE_PROMO_MODAL_DESC",
         "Explore our latest curated collection and order directly on WhatsApp.",

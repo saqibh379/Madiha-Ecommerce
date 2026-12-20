@@ -26,15 +26,28 @@ export function SettingsProvider({ children }) {
     refresh();
   }, [refresh]);
 
+  useEffect(() => {
+    document.title = settings.storeName || appConfig.appName;
+    document
+      .querySelector('meta[name="description"]')
+      ?.setAttribute("content", `${settings.storeName || appConfig.appName}. ${settings.tagline || appConfig.tagline}`);
+  }, [settings.storeName, settings.tagline]);
+
   const updateSettings = useCallback(async (input) => {
     const saved = await settingsService.updateSettings(input);
     setSettings({ ...appConfig.defaultSettings, ...saved });
     return saved;
   }, []);
 
+  const resetSettings = useCallback(async () => {
+    const saved = await settingsService.resetSettings();
+    setSettings({ ...appConfig.defaultSettings, ...saved });
+    return saved;
+  }, []);
+
   const value = useMemo(
-    () => ({ settings, loading, error, refresh, updateSettings }),
-    [settings, loading, error, refresh, updateSettings],
+    () => ({ settings, loading, error, refresh, updateSettings, resetSettings }),
+    [settings, loading, error, refresh, updateSettings, resetSettings],
   );
 
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;

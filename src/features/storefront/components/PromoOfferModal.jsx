@@ -3,28 +3,47 @@ import { useNavigate } from "react-router-dom";
 import { X, ImageOff } from "lucide-react";
 import Button from "../../../components/common/Button";
 import Badge from "../../../components/common/Badge";
+import { usePresence } from "../../../hooks/usePresence";
 import { appConfig } from "../../../config/appConfig";
 import { usePromotions } from "../../../context/PromotionContext";
 import { useProducts } from "../../../context/ProductContext";
+import { safeMediaUrl } from "../../../utils/mediaUrl";
 
 function Banner({ src, alt }) {
-  const [failed, setFailed] = useState(false);
-  if (!src || failed) {
+  let safeSrc = "";
+  try {
+    safeSrc = safeMediaUrl(src);
+  } catch {
+    safeSrc = "";
+  }
+  const [failedSrc, setFailedSrc] = useState("");
+  const failed = Boolean(safeSrc) && failedSrc === safeSrc;
+
+  if (!safeSrc || failed) {
     return (
       <div className="grid aspect-[16/8] w-full place-items-center bg-sand text-muted">
         <ImageOff size={28} strokeWidth={1.5} />
       </div>
     );
   }
-  return <img src={src} alt={alt} className="aspect-[16/8] w-full object-cover" onError={() => setFailed(true)} />;
+  return (
+    <img
+      src={safeSrc}
+      alt={alt}
+      className="aspect-[16/8] w-full object-cover"
+      onError={() => setFailedSrc(safeSrc)}
+    />
+  );
 }
 
 export function PromoOfferDialog({ config, open, onClose }) {
   const navigate = useNavigate();
   const { products } = useProducts();
+  const active = Boolean(open && config);
+  const { mounted, visible } = usePresence(active, 280);
 
   useEffect(() => {
-    if (!open) return undefined;
+    if (!active) return undefined;
     const onKey = (event) => {
       if (event.key === "Escape") onClose();
     };
@@ -34,9 +53,9 @@ export function PromoOfferDialog({ config, open, onClose }) {
       document.body.style.overflow = "";
       window.removeEventListener("keydown", onKey);
     };
-  }, [open, onClose]);
+  }, [active, onClose]);
 
-  if (!open || !config) return null;
+  if (!mounted || !config) return null;
 
   const go = () => {
     const target = config.ctaTarget;
@@ -58,8 +77,20 @@ export function PromoOfferDialog({ config, open, onClose }) {
 
   return (
     <div className="fixed inset-0 z-[70] grid place-items-end p-0 sm:place-items-center sm:p-4">
-      <button type="button" className="absolute inset-0 bg-ink/50" aria-label="Close offer" onClick={onClose} />
-      <div role="dialog" aria-modal="true" aria-label={config.headline || "Offer"} className="relative w-full max-w-md overflow-hidden rounded-t-3xl bg-foam shadow-2xl sm:rounded-3xl">
+      <button
+        type="button"
+        className={`absolute inset-0 bg-ink/50 transition-opacity duration-200 ease-out ${visible ? "opacity-100" : "opacity-0"}`}
+        aria-label="Close offer"
+        onClick={onClose}
+      />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={config.headline || "Offer"}
+        className={`relative w-full max-w-md overflow-hidden rounded-t-3xl bg-foam shadow-2xl transition duration-300 ease-out sm:rounded-3xl ${
+          visible ? "translate-y-0 scale-100 opacity-100" : "translate-y-4 scale-95 opacity-0"
+        }`}
+      >
         <button type="button" onClick={onClose} aria-label="Close offer" className="absolute right-3 top-3 z-10 grid h-9 w-9 place-items-center rounded-full bg-foam/90">
           <X size={16} />
         </button>

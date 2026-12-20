@@ -6,7 +6,7 @@ const itemClass = ({ isActive }) =>
   `flex flex-1 flex-col items-center gap-1 py-2 text-[11px] ${isActive ? "text-ink" : "text-muted"}`;
 
 export default function MobileBottomNav() {
-  const { count, openCart } = useCart();
+  const { count, openCart, pulse } = useCart();
 
   return (
     <nav className="glass fixed inset-x-0 bottom-0 z-40 border-t md:hidden">
@@ -23,7 +23,12 @@ export default function MobileBottomNav() {
           <ShoppingBag size={18} />
           Bag
           {count > 0 ? (
-            <span className="absolute right-5 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-clay px-1 text-[10px] text-white">
+            <span
+              key={pulse}
+              className={`absolute right-5 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-clay px-1 text-[10px] leading-none text-white ${
+                pulse > 0 ? "motion-badge-pop" : ""
+              }`}
+            >
               {count}
             </span>
           ) : null}

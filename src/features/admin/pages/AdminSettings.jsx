@@ -3,7 +3,7 @@ import { useSettings } from "../../../context/SettingsContext";
 import { useProducts } from "../../../context/ProductContext";
 
 export default function AdminSettings() {
-  const { settings, updateSettings } = useSettings();
+  const { settings, updateSettings, resetSettings } = useSettings();
   const { restoreSamples } = useProducts();
 
   return (
@@ -15,7 +15,12 @@ export default function AdminSettings() {
           These values live in local storage for now. The same form will write to MongoDB Atlas once the API switch is on.
         </p>
       </div>
-      <StoreSettingsForm settings={settings} onSave={updateSettings} onRestore={restoreSamples} />
+      <StoreSettingsForm
+        settings={settings}
+        onSave={updateSettings}
+        onResetSettings={resetSettings}
+        onRestore={restoreSamples}
+      />
     </div>
   );
 }

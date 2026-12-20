@@ -16,16 +16,22 @@ function Card({ icon: Icon, label, value, note }) {
 }
 
 export default function StatsCards({ products, orders, currency }) {
+  const total = products.length;
   const active = products.filter((item) => item.active !== false);
+  const hidden = total - active.length;
   const units = active.reduce((sum, item) => sum + item.stock, 0);
   const low = active.filter((item) => item.stock > 0 && item.stock <= appConfig.lowStockThreshold).length;
   const soldOut = active.filter((item) => item.stock <= 0).length;
   const featured = active.filter((item) => item.isFeatured ?? item.featured).length;
   const value = active.reduce((sum, item) => sum + item.price * item.stock, 0);
+  const piecesNote =
+    hidden > 0
+      ? `${active.length} active · ${hidden} hidden · ${soldOut} sold out`
+      : `${active.length} active · ${soldOut} sold out`;
 
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-      <Card icon={Package} label="Pieces" value={active.length} note={`${soldOut} sold out`} />
+      <Card icon={Package} label="Pieces" value={total} note={piecesNote} />
       <Card icon={Star} label="Featured" value={featured} note="Shown in the spotlight" />
       <Card icon={Boxes} label="Units on hand" value={units} />
       <Card icon={CircleAlert} label="Low stock" value={low} note={`${appConfig.lowStockThreshold} or fewer left`} />

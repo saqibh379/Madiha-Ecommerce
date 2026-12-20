@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { MessageCircle } from "lucide-react";
+import brandLogo from "../../assets/brand/logo-horizontal.png";
 import { useSettings } from "../../context/SettingsContext";
 import { appConfig } from "../../config/appConfig";
 import { buildWhatsAppUrl } from "../../utils/whatsapp";
@@ -15,7 +16,13 @@ export default function Footer() {
     <footer className="mt-16 border-t border-line bg-foam">
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:grid-cols-2 lg:grid-cols-4">
         <div className="sm:col-span-2">
-          <p className="font-display text-3xl">{settings.storeName}</p>
+          <Link to="/" aria-label={settings.storeName} className="inline-flex items-center">
+            <img
+              src={brandLogo}
+              alt={settings.storeName}
+              className="h-8 w-auto object-contain sm:h-9"
+            />
+          </Link>
           <p className="mt-3 max-w-sm text-sm leading-6 text-muted">{settings.tagline}</p>
         </div>
         <div>
@@ -48,7 +55,7 @@ export default function Footer() {
         </div>
       </div>
       <div className="border-t border-line px-4 py-4 text-center text-xs text-muted">
-        Orders are confirmed on WhatsApp. Phase 1 keeps the catalog on this device.
+        © {new Date().getFullYear()} {settings.storeName}. Orders are confirmed on WhatsApp.
       </div>
     </footer>
   );

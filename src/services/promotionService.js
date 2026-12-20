@@ -1,5 +1,7 @@
 import { appConfig } from "../config/appConfig";
 import { apiClient } from "./apiClient";
+import { sanitizeStored } from "../utils/security";
+import { safeMediaUrl } from "../utils/mediaUrl";
 
 const wait = (ms = 120) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -9,8 +11,12 @@ export const FREQUENCIES = ["once_per_session", "always"];
 
 export const seedPromotions = appConfig.promotionSeed;
 
-function sanitize(input, { touch = false } = {}) {
-  const source = { ...seedPromotions, ...(input || {}) };
+function sanitize(input, { touch = false, lenient = false } = {}) {
+  const cleanInput = sanitizeStored(input);
+  const source = {
+    ...seedPromotions,
+    ...(cleanInput && typeof cleanInput === "object" && !Array.isArray(cleanInput) ? cleanInput : {}),
+  };
   const bar = { ...seedPromotions.announcementBar, ...(source.announcementBar || {}) };
   const modal = { ...seedPromotions.promoModal, ...(source.promoModal || {}) };
   const tone = TONES.includes(bar.tone) ? bar.tone : "sale";
@@ -27,6 +33,14 @@ function sanitize(input, { touch = false } = {}) {
     throw new Error("The popup needs a headline.");
   }
 
+  let modalImage = "";
+  try {
+    modalImage = safeMediaUrl(modal.image);
+  } catch (error) {
+    if (!lenient) throw error;
+    modalImage = "";
+  }
+
   return {
     _id: "promo_store",
     announcementBar: {
@@ -39,7 +53,7 @@ function sanitize(input, { touch = false } = {}) {
     },
     promoModal: {
       isActive: Boolean(modal.isActive),
-      image: String(modal.image || "").trim(),
+      image: modalImage,
       eyebrow: String(modal.eyebrow || "").trim(),
       headline: String(modal.headline || "").trim(),
       description: String(modal.description || "").trim(),
@@ -63,7 +77,7 @@ function readLocal() {
     return { ...seedPromotions };
   }
   try {
-    return sanitize({ ...seedPromotions, ...JSON.parse(raw) });
+    return sanitize(JSON.parse(raw), { lenient: true });
   } catch {
     return { ...seedPromotions };
   }
@@ -72,14 +86,14 @@ function readLocal() {
 export async function getPromotions() {
   if (appConfig.useRemoteApi) {
     const data = await apiClient.get("/api/promotions");
-    return sanitize(data);
+    return sanitize(data, { lenient: true });
   }
   await wait();
   return readLocal();
 }
 
 export async function updatePromotions(input) {
-  const next = sanitize(input, { touch: true });
+  const next = sanitize(input, { touch: true, lenient: false });
   if (appConfig.useRemoteApi) return sanitize(await apiClient.put("/api/promotions", next));
   await wait();
   localStorage.setItem(appConfig.storageKeys.promotions, JSON.stringify(next));

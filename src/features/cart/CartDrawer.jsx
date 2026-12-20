@@ -1,5 +1,7 @@
 import Drawer from "../../components/common/Drawer";
+import { appConfig } from "../../config/appConfig";
 import { useCart } from "../../context/CartContext";
+import { useProducts } from "../../context/ProductContext";
 import { useSettings } from "../../context/SettingsContext";
 import { formatPrice } from "../../utils/currency";
 import { buildOrderMessage, buildWhatsAppUrl } from "../../utils/whatsapp";
@@ -9,6 +11,7 @@ import WhatsAppCheckoutForm from "./WhatsAppCheckoutForm";
 
 export default function CartDrawer() {
   const { items, isOpen, closeCart, updateQty, removeItem, clear, subtotal, deliveryFee, total } = useCart();
+  const { refresh: refreshProducts } = useProducts();
   const { settings } = useSettings();
 
   const placeOrder = async (customer) => {
@@ -40,6 +43,9 @@ export default function CartDrawer() {
     window.open(url, "_blank", "noopener,noreferrer");
     clear();
     closeCart();
+    if (appConfig.useRemoteApi) {
+      refreshProducts();
+    }
     return order;
   };
 

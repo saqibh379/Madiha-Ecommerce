@@ -5,7 +5,7 @@ import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
-  const storeName = env.VITE_STORE_NAME || "Madiha";
+  const storeName = env.VITE_STORE_NAME || "MDHexpress";
   const shortName = env.VITE_STORE_SHORT_NAME || storeName;
   const tagline = env.VITE_STORE_TAGLINE || "Modern Essentials, Delivered Fast";
   const themeColor = env.VITE_THEME_COLOR || "#0f172a";
@@ -17,7 +17,7 @@ export default defineConfig(({ mode }) => {
     VitePWA({
       registerType: "autoUpdate",
       injectRegister: "auto",
-      includeAssets: ["favicon.svg", "pwa-192x192.png", "pwa-512x512.png"],
+      includeAssets: ["favicon.png", "favicon-32x32.png", "apple-touch-icon.png", "pwa-192x192.png", "pwa-512x512.png"],
       manifest: {
         name: `${storeName} — ${tagline}`,
         short_name: shortName,
@@ -33,11 +33,13 @@ export default defineConfig(({ mode }) => {
             src: "/pwa-192x192.png",
             sizes: "192x192",
             type: "image/png",
+            purpose: "any",
           },
           {
             src: "/pwa-512x512.png",
             sizes: "512x512",
             type: "image/png",
+            purpose: "any",
           },
           {
             src: "/pwa-512x512.png",

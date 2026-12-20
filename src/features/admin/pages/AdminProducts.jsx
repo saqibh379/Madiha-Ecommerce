@@ -62,14 +62,14 @@ export default function AdminProducts() {
         </Button>
       </div>
       <div className="flex gap-2">
-        <button type="button" onClick={() => setFeaturedOnly(false)} className={`rounded-full px-4 py-2 text-sm ${featuredOnly ? "bg-foam ring-1 ring-line" : "bg-ink text-foam"}`}>
+        <button type="button" onClick={() => setFeaturedOnly(false)} className={`rounded-full px-4 py-2 text-sm leading-5 transition-colors duration-200 ${featuredOnly ? "bg-foam ring-1 ring-line" : "bg-ink text-foam"}`}>
           All pieces
         </button>
-        <button type="button" onClick={() => setFeaturedOnly(true)} className={`rounded-full px-4 py-2 text-sm ${featuredOnly ? "bg-ink text-foam" : "bg-foam ring-1 ring-line"}`}>
+        <button type="button" onClick={() => setFeaturedOnly(true)} className={`rounded-full px-4 py-2 text-sm leading-5 transition-colors duration-200 ${featuredOnly ? "bg-ink text-foam" : "bg-foam ring-1 ring-line"}`}>
           Featured
         </button>
       </div>
-      <div className="grid gap-3 sm:grid-cols-[1fr_200px]">
+      <div className="grid items-end gap-4 sm:grid-cols-[1fr_12rem]">
         <Input label="Search" name="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Name or SKU" />
         <Select label="Category" name="category" value={category} onChange={(event) => setCategory(event.target.value)}>
           <option>All</option>

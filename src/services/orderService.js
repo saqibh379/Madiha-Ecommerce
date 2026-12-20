@@ -1,11 +1,12 @@
 import { appConfig } from "../config/appConfig";
 import { apiClient } from "./apiClient";
+import { sanitizeStored } from "../utils/security";
 
 const wait = (ms = 140) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function readOrders() {
   try {
-    const parsed = JSON.parse(localStorage.getItem(appConfig.storageKeys.orders) || "[]");
+    const parsed = sanitizeStored(JSON.parse(localStorage.getItem(appConfig.storageKeys.orders) || "[]"));
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
@@ -25,6 +26,8 @@ export async function createOrder(input) {
   const items = Array.isArray(input.items) ? input.items : [];
   if (!items.length) throw new Error("Add a piece before placing the order.");
   if (!String(input.customerName || "").trim()) throw new Error("Customer name is required.");
+  const phoneDigits = String(input.phone || "").replace(/\D/g, "");
+  if (phoneDigits.length < 7) throw new Error("Enter a valid phone number with at least 7 digits.");
 
   const order = {
     customerName: String(input.customerName).trim(),

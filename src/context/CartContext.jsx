@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { appConfig } from "../config/appConfig";
+import { sanitizeStored } from "../utils/security";
 import { useProducts } from "./ProductContext";
 import { useSettings } from "./SettingsContext";
 
@@ -7,7 +8,7 @@ const CartContext = createContext(null);
 
 function readCart() {
   try {
-    const parsed = JSON.parse(localStorage.getItem(appConfig.storageKeys.cart) || "[]");
+    const parsed = sanitizeStored(JSON.parse(localStorage.getItem(appConfig.storageKeys.cart) || "[]"));
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
@@ -19,9 +20,16 @@ export function CartProvider({ children }) {
   const { settings } = useSettings();
   const [items, setItems] = useState(readCart);
   const [isOpen, setIsOpen] = useState(false);
+  const [pulse, setPulse] = useState(0);
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
 
   useEffect(() => {
-    localStorage.setItem(appConfig.storageKeys.cart, JSON.stringify(items));
+    try {
+      localStorage.setItem(appConfig.storageKeys.cart, JSON.stringify(items));
+    } catch {
+      // Ignore storage quota errors so cart interactions remain responsive
+    }
   }, [items]);
 
   useEffect(() => {
@@ -38,6 +46,7 @@ export function CartProvider({ children }) {
             name: product.name,
             price: product.price,
             image: product.images?.[0] || "",
+            imageFit: product.imageFit === "contain" ? "contain" : "cover",
             stock: product.stock,
             qty,
           },
@@ -51,24 +60,29 @@ export function CartProvider({ children }) {
     if (!product || product.stock <= 0 || product.active === false) {
       return { ok: false, message: "This piece is sold out." };
     }
+    const existing = itemsRef.current.find((item) => item.productId === product._id);
+    if (existing && existing.qty >= product.stock) {
+      return { ok: false, message: "That's all we have in stock." };
+    }
     setItems((current) => {
-      const existing = current.find((item) => item.productId === product._id);
-      const desired = (existing?.qty || 0) + qty;
+      const currentItem = current.find((item) => item.productId === product._id);
+      const desired = (currentItem?.qty || 0) + qty;
       const nextQty = Math.min(desired, product.stock);
       const entry = {
         productId: product._id,
         name: product.name,
         price: product.price,
         image: product.images?.[0] || "",
+        imageFit: product.imageFit === "contain" ? "contain" : "cover",
         stock: product.stock,
         qty: nextQty,
       };
-      if (existing) {
+      if (currentItem) {
         return current.map((item) => (item.productId === product._id ? entry : item));
       }
       return [...current, entry];
     });
-    setIsOpen(true);
+    setPulse((value) => value + 1);
     return { ok: true };
   }, []);
 
@@ -106,6 +120,7 @@ export function CartProvider({ children }) {
       deliveryFee,
       total,
       isOpen,
+      pulse,
       addItem,
       updateQty,
       removeItem,
@@ -113,7 +128,7 @@ export function CartProvider({ children }) {
       openCart,
       closeCart,
     }),
-    [items, count, subtotal, deliveryFee, total, isOpen, addItem, updateQty, removeItem, clear, openCart, closeCart],
+    [items, count, subtotal, deliveryFee, total, isOpen, pulse, addItem, updateQty, removeItem, clear, openCart, closeCart],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

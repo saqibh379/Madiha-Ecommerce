@@ -8,11 +8,11 @@ import AdminDashboard from "./features/admin/pages/AdminDashboard";
 import AdminProducts from "./features/admin/pages/AdminProducts";
 import AdminSettings from "./features/admin/pages/AdminSettings";
 import AdminPromotions from "./features/admin/pages/AdminPromotions";
-import { appConfig } from "./config/appConfig";
+import AdminHero from "./features/admin/pages/AdminHero";
+import { isAdminSignedIn } from "./services/authService";
 
 function AdminGuard({ children }) {
-  const signedIn = sessionStorage.getItem(appConfig.storageKeys.adminSession) === "1";
-  if (!signedIn) return <Navigate to="/admin/login" replace />;
+  if (!isAdminSignedIn()) return <Navigate to="/admin/login" replace />;
   return children;
 }
 
@@ -45,6 +45,7 @@ export default function App() {
         <Route index element={<AdminDashboard />} />
         <Route path="products" element={<AdminProducts />} />
         <Route path="promotions" element={<AdminPromotions />} />
+        <Route path="hero" element={<AdminHero />} />
         <Route path="settings" element={<AdminSettings />} />
       </Route>
     </Routes>
