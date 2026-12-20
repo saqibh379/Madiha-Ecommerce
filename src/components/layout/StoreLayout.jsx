@@ -4,7 +4,7 @@ import { WifiOff } from "lucide-react";
 import StoreNavbar from "./StoreNavbar";
 import MobileBottomNav from "./MobileBottomNav";
 import Footer from "./Footer";
-import PWAInstallBanner from "./PWAInstallBanner";
+import InstallAppModal from "./InstallAppModal";
 import PWAUpdatePrompt from "./PWAUpdatePrompt";
 import FloatingCartBar from "./FloatingCartBar";
 import CartDrawer from "../../features/cart/CartDrawer";
@@ -20,7 +20,6 @@ export default function StoreLayout() {
   const showCartBar = count > 0 && !isOpen;
   const cartBar = usePresence(showCartBar, 280);
   const [online, setOnline] = useState(() => navigator.onLine);
-  const [updateBannerVisible, setUpdateBannerVisible] = useState(false);
 
   useEffect(() => {
     const on = () => setOnline(true);
@@ -61,11 +60,8 @@ export default function StoreLayout() {
       <MobileBottomNav />
       <CartDrawer />
       <FloatingCartBar mounted={cartBar.mounted} visible={cartBar.visible} />
-      <PWAUpdatePrompt
-        hasCartBar={cartBar.mounted && !isOpen}
-        onVisibilityChange={setUpdateBannerVisible}
-      />
-      <PWAInstallBanner hidden={cartBar.mounted || isOpen || updateBannerVisible} />
+      <PWAUpdatePrompt hasCartBar={cartBar.mounted && !isOpen} />
+      <InstallAppModal />
       <StorePromoModal />
     </div>
   );

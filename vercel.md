@@ -109,6 +109,29 @@ Deploy only when the user gives a Vercel account email, a project URL, or a dire
 4. Add the variables from section 3, then Deploy.
 5. Later pushes to `main` deploy production.
 
+### Permanent Dual-Repo Git Push & Vercel Hobby Author Rule
+
+Every commit and push in this repo MUST satisfy both requirements so the personal repo and the Vercel deployment repo stay identical and Vercel Hobby never blocks a deploy:
+
+1. **Repository-local Git author (NEVER `--global`):**
+   ```powershell
+   git config --local user.name "hdexpress965"
+   git config --local user.email "hdexpress965@gmail.com"
+   ```
+   Vercel Hobby rejects deployments when the commit author does not match `hdexpress965 <hdexpress965@gmail.com>`.
+2. **Push to both GitHub repositories on `main`:**
+   - `origin` (Personal): `https://github.com/saqibh379/Madiha-Ecommerce.git`
+   - `vercel-repo` (Vercel): `https://github.com/hdexpress965/madiha-ecommerce.git`
+
+   `origin` is configured with both push URLs (`git remote set-url --add --push origin https://github.com/hdexpress965/madiha-ecommerce.git`). Push and verify matching SHAs:
+   ```powershell
+   git push origin main
+   git push vercel-repo main
+   git rev-parse HEAD
+   git ls-remote origin refs/heads/main
+   git ls-remote vercel-repo refs/heads/main
+   ```
+
 ### CLI
 
 1. `npx vercel --version`
@@ -148,3 +171,4 @@ When Express and MongoDB Atlas are live:
 
 2026-12-05: Added `vercel.json`, Node `20.x` in `package.json`, and `.vercel` to `.gitignore`. No Vercel login or production deploy was run. No custom domain was supplied.
 2026-12-20: Upgraded project Node.js target to `26.x` in `package.json`, `server/package.json`, `.nvmrc`, and `.node-version`.
+2026-12-21: Locked local Git author to `hdexpress965 <hdexpress965@gmail.com>`, configured permanent dual-repo push (`origin` + `vercel-repo`), and recorded rules in `AGENTS.md` and `.agents/rules/dual-git-push.md`.
