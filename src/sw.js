@@ -124,3 +124,26 @@ self.addEventListener("notificationclick", (event) => {
     }),
   );
 });
+
+self.addEventListener("pushsubscriptionchange", (event) => {
+  const applicationServerKey = event.oldSubscription?.options?.applicationServerKey;
+  if (!applicationServerKey) return;
+
+  event.waitUntil(
+    (async () => {
+      try {
+        const refreshed = await self.registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey,
+        });
+        await fetch("/api/push/subscribe", {
+          method: "POST",
+          headers: { Accept: "application/json", "Content-Type": "application/json" },
+          body: JSON.stringify(refreshed.toJSON()),
+        });
+      } catch {
+        // Ignore silently; app foreground sync will retry on next visit
+      }
+    })(),
+  );
+});

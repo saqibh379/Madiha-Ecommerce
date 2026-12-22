@@ -57,6 +57,7 @@ export default function HomePage() {
   return (
     <main>
       <HeroBanner onQuickView={setActive} />
+      <NotificationOptInCard />
       <FeaturedCollection onQuickView={setActive} />
       <section id="catalog" className="mx-auto max-w-6xl px-4 pb-8">
         <div className="flex flex-col gap-5 border-t border-line pt-8">
@@ -94,7 +95,6 @@ export default function HomePage() {
           <CategoryBar />
           {error ? <p className="text-sm text-clay">{error}</p> : null}
           <ProductGrid products={visible} loading={loading} onQuickView={setActive} filterKey={`${category}|${sort}`} />
-          <NotificationOptInCard />
         </div>
       </section>
       <ProductDetailModal product={active} onClose={() => setActive(null)} />

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import test from "node:test";
 import { sanitizeHeroConfig } from "../src/utils/heroConfig.js";
 import {
@@ -15,6 +16,13 @@ import {
   normalizeDiscountCode,
   validateDiscountInput,
 } from "../src/utils/discount.js";
+import {
+  detectIosNonStandalone,
+  resolvePushViewState,
+  subscribeWithRecovery,
+  subscriptionKeyMatches,
+  urlBase64ToUint8Array,
+} from "../src/utils/pushOptIn.js";
 
 test("secretsMatch accepts an exact secret and rejects near misses", () => {
   assert.equal(secretsMatch("desk-secret", "desk-secret"), true);
@@ -147,4 +155,274 @@ test("discount engine enforces active-only, expiry, min order, cap, and non-nega
   assert.throws(() => validateDiscountInput({ code: "A", type: "percentage", value: 10 }));
   assert.throws(() => validateDiscountInput({ code: "BAD!", type: "percentage", value: 10 }));
   assert.throws(() => validateDiscountInput({ code: "TOO_HIGH", type: "percentage", value: 95 }));
+});
+
+test("push opt-in view state separates denied strictly from default, granted, and technical errors", () => {
+  assert.equal(
+    resolvePushViewState({
+      supported: true,
+      isIosNonStandalone: false,
+      permission: "default",
+      subscribed: false,
+      errorKind: "",
+    }),
+    "ready",
+  );
+  assert.equal(
+    resolvePushViewState({
+      supported: true,
+      isIosNonStandalone: false,
+      permission: "granted",
+      subscribed: false,
+      errorKind: "",
+    }),
+    "ready",
+  );
+  assert.equal(
+    resolvePushViewState({
+      supported: true,
+      isIosNonStandalone: false,
+      permission: "default",
+      subscribed: false,
+      errorKind: "technical",
+    }),
+    "error_retry",
+  );
+  assert.equal(
+    resolvePushViewState({
+      supported: true,
+      isIosNonStandalone: false,
+      permission: "granted",
+      subscribed: false,
+      errorKind: "technical",
+    }),
+    "error_retry",
+  );
+  assert.equal(
+    resolvePushViewState({
+      supported: true,
+      isIosNonStandalone: false,
+      permission: "denied",
+      subscribed: false,
+      errorKind: "denied",
+    }),
+    "denied",
+  );
+  assert.equal(
+    resolvePushViewState({
+      supported: true,
+      isIosNonStandalone: false,
+      permission: "granted",
+      subscribed: true,
+      errorKind: "",
+    }),
+    "subscribed",
+  );
+  assert.equal(
+    resolvePushViewState({
+      supported: true,
+      isIosNonStandalone: true,
+      permission: "default",
+      subscribed: false,
+      errorKind: "",
+    }),
+    "ios_install",
+  );
+});
+
+test("detectIosNonStandalone only flags iOS Safari outside standalone mode", () => {
+  assert.equal(
+    detectIosNonStandalone({
+      navigator: { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)", standalone: false },
+      matchMedia: () => ({ matches: false }),
+    }),
+    true,
+  );
+  assert.equal(
+    detectIosNonStandalone({
+      navigator: { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)", standalone: true },
+      matchMedia: () => ({ matches: false }),
+    }),
+    false,
+  );
+  assert.equal(
+    detectIosNonStandalone({
+      navigator: { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)", standalone: false },
+      matchMedia: () => ({ matches: true }),
+    }),
+    false,
+  );
+  assert.equal(
+    detectIosNonStandalone({
+      navigator: { userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0.0.0" },
+      matchMedia: () => ({ matches: false }),
+    }),
+    false,
+  );
+  assert.equal(
+    detectIosNonStandalone({
+      navigator: { userAgent: `Mozilla/5.0 ${"A".repeat(1000)} iPhone` },
+      matchMedia: () => ({ matches: false }),
+    }),
+    false,
+  );
+});
+
+test("subscribeWithRecovery handles fresh subscribe, stale VAPID key mismatch, and retry recovery", async () => {
+  const newKeyBytes = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
+  const oldKeyBytes = new Uint8Array([9, 9, 9, 9, 9, 9, 9, 9]);
+  const newKeyB64 = Buffer.from(newKeyBytes)
+    .toString("base64")
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+
+  assert.deepEqual(urlBase64ToUint8Array(newKeyB64), newKeyBytes);
+
+  // 1. Fresh subscribe
+  const freshSynced = [];
+  const freshReg = {
+    pushManager: {
+      getSubscription: async () => null,
+      subscribe: async (opts) => {
+        assert.equal(opts.userVisibleOnly, true);
+        assert.deepEqual(opts.applicationServerKey, newKeyBytes);
+        return {
+          endpoint: "https://push.example/fresh",
+          options: { applicationServerKey: newKeyBytes.buffer },
+          toJSON: () => ({ endpoint: "https://push.example/fresh" }),
+        };
+      },
+    },
+  };
+  const freshRes = await subscribeWithRecovery({
+    registration: freshReg,
+    vapidPublicKey: newKeyB64,
+    subscribePush: async (payload) => {
+      freshSynced.push(payload.endpoint);
+    },
+  });
+  assert.equal(freshRes.recovered, false);
+  assert.deepEqual(freshSynced, ["https://push.example/fresh"]);
+
+  // 2. Stale existing subscription with old VAPID key is unsubscribed and replaced
+  let staleUnsubscribed = false;
+  const staleSub = {
+    endpoint: "https://push.example/stale",
+    options: { applicationServerKey: oldKeyBytes.buffer },
+    unsubscribe: async () => {
+      staleUnsubscribed = true;
+      return true;
+    },
+    toJSON: () => ({ endpoint: "https://push.example/stale" }),
+  };
+  assert.equal(subscriptionKeyMatches(staleSub, newKeyBytes), false);
+
+  const replacedSynced = [];
+  const staleReg = {
+    pushManager: {
+      getSubscription: async () => staleSub,
+      subscribe: async () => ({
+        endpoint: "https://push.example/new-key",
+        options: { applicationServerKey: newKeyBytes.buffer },
+        toJSON: () => ({ endpoint: "https://push.example/new-key" }),
+      }),
+    },
+  };
+  const replacedRes = await subscribeWithRecovery({
+    registration: staleReg,
+    vapidPublicKey: newKeyB64,
+    subscribePush: async (payload) => {
+      replacedSynced.push(payload.endpoint);
+    },
+  });
+  assert.equal(staleUnsubscribed, true);
+  assert.equal(replacedRes.recovered, false);
+  assert.deepEqual(replacedSynced, ["https://push.example/new-key"]);
+
+  // 3. Initial subscribe failure recovers once by unsubscribing stale subscription
+  let failOnce = true;
+  let retryUnsubscribed = false;
+  const retryStale = {
+    endpoint: "https://push.example/corrupt",
+    unsubscribe: async () => {
+      retryUnsubscribed = true;
+      return true;
+    },
+    toJSON: () => ({ endpoint: "https://push.example/corrupt" }),
+  };
+  let currentSub = null;
+  const retrySynced = [];
+  const retryReg = {
+    pushManager: {
+      getSubscription: async () => currentSub,
+      subscribe: async () => {
+        if (failOnce) {
+          failOnce = false;
+          currentSub = retryStale;
+          throw new Error("InvalidStateError");
+        }
+        return {
+          endpoint: "https://push.example/recovered",
+          toJSON: () => ({ endpoint: "https://push.example/recovered" }),
+        };
+      },
+    },
+  };
+  const recoveredRes = await subscribeWithRecovery({
+    registration: retryReg,
+    vapidPublicKey: newKeyB64,
+    subscribePush: async (payload) => {
+      retrySynced.push(payload.endpoint);
+    },
+  });
+  assert.equal(retryUnsubscribed, true);
+  assert.equal(recoveredRes.recovered, true);
+  assert.deepEqual(retrySynced, ["https://push.example/recovered"]);
+
+  // 4. Persistent failure throws technical error rather than silently returning ok
+  const alwaysFailReg = {
+    pushManager: {
+      getSubscription: async () => null,
+      subscribe: async () => {
+        throw new Error("Push service unavailable");
+      },
+    },
+  };
+  await assert.rejects(
+    () =>
+      subscribeWithRecovery({
+        registration: alwaysFailReg,
+        vapidPublicKey: newKeyB64,
+        subscribePush: async () => {},
+      }),
+    /Push service unavailable/,
+  );
+});
+
+test("usePushNotifications calls Notification.requestPermission before any await and UI omits PWA jargon", () => {
+  const hookSrc = fs.readFileSync(
+    new URL("../src/hooks/usePushNotifications.js", import.meta.url),
+    "utf8",
+  );
+  const subStart = hookSrc.indexOf("const subscribe = useCallback(async () => {");
+  assert.ok(subStart > -1);
+  const subBody = hookSrc
+    .slice(subStart)
+    .replace(/\/\/.*$/gm, "");
+  const firstAwaitIdx = subBody.indexOf("await ");
+  const requestPermIdx = subBody.indexOf("await Notification.requestPermission()");
+  assert.ok(requestPermIdx > -1, "subscribe must await Notification.requestPermission()");
+  assert.equal(firstAwaitIdx, requestPermIdx, "requestPermission must be the very first await inside subscribe");
+
+  const uiSrc = fs.readFileSync(
+    new URL("../src/components/layout/NotificationOptIn.jsx", import.meta.url),
+    "utf8",
+  );
+  assert.equal(/\bPWA\b/.test(uiSrc), false, "customer-facing opt-in UI must not mention PWA");
+  assert.equal(uiSrc.includes("Enable Notifications"), true);
+  assert.equal(uiSrc.includes("Try Enabling Again"), true);
+  assert.equal(uiSrc.includes("Check Again / Enable"), true);
+  assert.equal(uiSrc.includes("Turn off alerts"), true);
+  assert.equal(uiSrc.includes("Alerts active"), true);
 });
