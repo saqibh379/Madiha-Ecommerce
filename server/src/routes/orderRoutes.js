@@ -3,6 +3,8 @@ import { Router } from "express";
 import { Order } from "../models/Order.js";
 import { Product } from "../models/Product.js";
 import { Settings } from "../models/Settings.js";
+import { DiscountCode } from "../models/DiscountCode.js";
+import { evaluateDiscount, normalizeDiscountCode } from "../utils/discount.js";
 
 async function rollbackStock(decremented) {
   for (const entry of decremented) {
@@ -78,10 +80,31 @@ export function createOrderRouter({ config, requireAdmin }) {
 
       const store = (await Settings.findById("store").lean()) || config.defaults;
       const subtotal = verifiedItems.reduce((sum, item) => sum + item.price * item.qty, 0);
+
+      let discountCode = "";
+      let discountLabel = "";
+      let discountAmount = 0;
+      const rawDiscountCode = normalizeDiscountCode(req.body?.discountCode);
+      if (rawDiscountCode) {
+        const discountDoc = await DiscountCode.findOne({ code: rawDiscountCode }).lean();
+        const evaluation = evaluateDiscount(
+          discountDoc,
+          subtotal,
+          (amount) => `Rs ${amount.toLocaleString("en-PK")}`,
+        );
+        if (!evaluation.ok) {
+          await rollbackStock(decremented);
+          return res.status(400).json({ message: evaluation.message });
+        }
+        discountCode = evaluation.code;
+        discountLabel = evaluation.label;
+        discountAmount = evaluation.discountAmount;
+      }
+
       const threshold = Number(store.freeDeliveryThreshold) || 0;
       const baseFee = Number(store.deliveryFee) || 0;
       const deliveryFee = threshold > 0 && subtotal >= threshold ? 0 : baseFee;
-      const total = subtotal + deliveryFee;
+      const total = Math.max(0, subtotal - discountAmount + deliveryFee);
 
       const created = await Order.create({
         _id: `ord_${crypto.randomUUID()}`,
@@ -92,12 +115,19 @@ export function createOrderRouter({ config, requireAdmin }) {
         notes,
         items: verifiedItems,
         subtotal,
+        discountCode,
+        discountLabel,
+        discountAmount,
         deliveryFee,
         total,
         currency: store.currency || config.defaults.currency,
         channel: "whatsapp",
         status: "whatsapp_pending",
       });
+
+      if (discountCode) {
+        await DiscountCode.updateOne({ code: discountCode }, { $inc: { usageCount: 1 } }).catch(() => {});
+      }
 
       return res.status(201).json(created.toJSON());
     } catch (error) {

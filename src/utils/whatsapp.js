@@ -6,6 +6,9 @@ export function buildOrderMessage({
   customer,
   items,
   subtotal,
+  discountCode = "",
+  discountLabel = "",
+  discountAmount = 0,
   deliveryFee,
   total,
   currency,
@@ -29,12 +32,18 @@ export function buildOrderMessage({
     lines.push(`${index + 1}. ${item.name} x ${item.qty} — ${lineTotal}`);
   });
 
-  lines.push(
-    "",
-    `Subtotal: ${formatPrice(subtotal, currency)}`,
+  const cleanDiscount = Math.max(0, Number(discountAmount) || 0);
+  const summaryLines = ["", `Subtotal: ${formatPrice(subtotal, currency)}`];
+  if (discountCode && cleanDiscount > 0) {
+    const label = discountLabel || discountCode;
+    summaryLines.push(`Discount (${label}): -${formatPrice(cleanDiscount, currency)}`);
+  }
+  summaryLines.push(
     `Delivery: ${deliveryFee === 0 ? "Free" : formatPrice(deliveryFee, currency)}`,
-    `Total: ${formatPrice(total, currency)}`,
+    `${cleanDiscount > 0 ? "Final Total" : "Total"}: ${formatPrice(Math.max(0, Number(total) || 0), currency)}`,
   );
+
+  lines.push(...summaryLines);
 
   return lines.join("\n");
 }

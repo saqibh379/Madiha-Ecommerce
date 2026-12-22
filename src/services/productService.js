@@ -76,18 +76,40 @@ function uniqueSlug(name, products, currentId) {
   return slug;
 }
 
+const CATEGORY_PATTERN = /^[A-Za-z0-9 &/'-]+$/;
+
+function assertCategory(rawCategory) {
+  const category = String(rawCategory || "").trim();
+  if (category.length < 2 || category.length > 40 || !CATEGORY_PATTERN.test(category)) {
+    throw new Error("Choose or enter a valid category (2–40 characters).");
+  }
+  return category;
+}
+
+function assertImages(input) {
+  const source = Array.isArray(input.images)
+    ? input.images
+    : input.image
+      ? [input.image]
+      : [];
+  const validated = [];
+  for (const entry of source.slice(0, 6)) {
+    const clean = safeProductImageUrl(entry);
+    if (clean) validated.push(clean);
+  }
+  return validated;
+}
+
 function assertProduct(input) {
   const name = String(input.name || "").trim();
-  const category = String(input.category || "").trim();
+  const category = assertCategory(input.category);
   const price = Number(input.price);
   const stock = Number(input.stock);
   const description = String(input.description || "").trim();
-  const rawImage = Array.isArray(input.images) ? input.images[0] : input.image;
-  const validatedImage = safeProductImageUrl(rawImage);
+  const images = assertImages(input);
   const imageFit = input.imageFit === "contain" ? "contain" : "cover";
 
   if (name.length < 2) throw new Error("Give the piece a name.");
-  if (!appConfig.categories.includes(category)) throw new Error("Choose a valid category.");
   if (!Number.isFinite(price) || price < 0) throw new Error("Price must be zero or more.");
   if (!Number.isInteger(stock) || stock < 0) throw new Error("Stock must be a whole number.");
   if (description.length < 8) throw new Error("Add a short description.");
@@ -109,7 +131,7 @@ function assertProduct(input) {
     description,
     compareAtPrice,
     sku: String(input.sku || "").trim(),
-    images: validatedImage ? [validatedImage] : [],
+    images,
     imageFit,
     isFeatured: Boolean(input.isFeatured ?? input.featured),
     featured: Boolean(input.isFeatured ?? input.featured),
@@ -160,7 +182,7 @@ export async function create(input) {
 }
 
 export async function update(id, input) {
-  const next = assertProduct({ ...input, images: input.images || [input.image] });
+  const next = assertProduct(input);
   if (appConfig.useRemoteApi) return apiClient.put(`/api/products/${id}`, next);
   await wait();
   const products = readAll();
@@ -207,6 +229,37 @@ export async function updateStockAndPrice(id, { stock, price }) {
     ...products[index],
     stock: nextStock,
     price: nextPrice,
+    updatedAt: new Date().toISOString(),
+  };
+  writeAll(products);
+  return normalizeProduct(products[index], { fillBadgeFromSeed: true });
+}
+
+export async function patchStatus(id, patch) {
+  const clean = {};
+  if (typeof patch.active === "boolean") clean.active = patch.active;
+  if (typeof patch.isFeatured === "boolean") {
+    clean.isFeatured = patch.isFeatured;
+    clean.featured = patch.isFeatured;
+  }
+  if (patch.stock !== undefined) {
+    const nextStock = Number(patch.stock);
+    if (!Number.isInteger(nextStock) || nextStock < 0) {
+      throw new Error("Stock must be a whole number.");
+    }
+    clean.stock = nextStock;
+  }
+  if (appConfig.useRemoteApi) {
+    const saved = await apiClient.patch(`/api/products/${id}/status`, clean);
+    return normalizeProduct(saved);
+  }
+  await wait(80);
+  const products = readAll();
+  const index = products.findIndex((item) => item._id === id);
+  if (index === -1) throw new Error("This piece is no longer in the catalog.");
+  products[index] = {
+    ...products[index],
+    ...clean,
     updatedAt: new Date().toISOString(),
   };
   writeAll(products);

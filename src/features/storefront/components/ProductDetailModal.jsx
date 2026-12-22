@@ -13,6 +13,7 @@ export default function ProductDetailModal({ product, onClose }) {
   const { addItem } = useCart();
   const { settings } = useSettings();
   const [qty, setQty] = useState(1);
+  const [selectedImg, setSelectedImg] = useState(0);
   const [shown, setShown] = useState(product);
   const [limitMessage, setLimitMessage] = useState("");
   const { added, flash, reset } = useAddedFlash();
@@ -23,6 +24,7 @@ export default function ProductDetailModal({ product, onClose }) {
 
   useEffect(() => {
     setQty(1);
+    setSelectedImg(0);
     setLimitMessage("");
     reset();
   }, [product?._id, reset]);
@@ -52,13 +54,37 @@ export default function ProductDetailModal({ product, onClose }) {
     <Modal open={Boolean(product)} onClose={onClose} title={item?.name || "Quick look"} size="lg">
       {item ? (
         <div className="grid gap-5 sm:grid-cols-[0.9fr_1.1fr]">
-          <ProductImage
-            src={item.images?.[0]}
-            alt={item.name}
-            fit={item.imageFit}
-            loading="eager"
-            className="aspect-[4/5] w-full rounded-2xl"
-          />
+          <div className="space-y-2.5">
+            <ProductImage
+              src={item.images?.[selectedImg] || item.images?.[0]}
+              alt={item.name}
+              fit={item.imageFit}
+              loading="eager"
+              className="aspect-[4/5] w-full rounded-2xl"
+            />
+            {item.images?.length > 1 ? (
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {item.images.map((src, index) => (
+                  <button
+                    key={`${src.slice(0, 24)}-${index}`}
+                    type="button"
+                    onClick={() => setSelectedImg(index)}
+                    aria-label={`View image ${index + 1}`}
+                    className={`overflow-hidden rounded-xl border-2 transition ${
+                      selectedImg === index ? "border-ink" : "border-transparent opacity-70 hover:opacity-100"
+                    }`}
+                  >
+                    <ProductImage
+                      src={src}
+                      alt={`${item.name} thumbnail ${index + 1}`}
+                      fit={item.imageFit}
+                      className="h-14 w-12 shrink-0"
+                    />
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
           <div>
             <p className="text-xs uppercase leading-4 tracking-[0.16em] text-muted">{item.category}</p>
             <p className="mt-2 font-display text-3xl leading-none tracking-tight">{formatPrice(item.price, settings.currency)}</p>

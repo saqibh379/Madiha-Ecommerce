@@ -43,6 +43,7 @@ function previewUrl(value) {
 }
 
 function SlideFields({ form, setForm, products, showActive = true, lockMediaType = false }) {
+  const { categories } = useProducts();
   const preview = previewUrl(form.mediaUrl);
   const poster = previewUrl(form.posterUrl);
   return (
@@ -80,14 +81,14 @@ function SlideFields({ form, setForm, products, showActive = true, lockMediaType
       </div>
       {form.primaryCtaTarget === "category" ? (
         <Select label="Primary category" name="primaryCtaCategory" value={form.primaryCtaCategory} onChange={(event) => setForm({ ...form, primaryCtaCategory: event.target.value })}>
-          {appConfig.categories.map((category) => <option key={category}>{category}</option>)}
+          {categories.map((category) => <option key={category}>{category}</option>)}
         </Select>
       ) : null}
       <div className="grid gap-4 sm:grid-cols-2">
         <Input label="Secondary button" name="secondaryCtaLabel" value={form.secondaryCtaLabel} onChange={(event) => setForm({ ...form, secondaryCtaLabel: event.target.value })} />
         <Select label="Secondary category" name="secondaryCtaCategory" value={form.secondaryCtaCategory} onChange={(event) => setForm({ ...form, secondaryCtaCategory: event.target.value })}>
           <option value="">None</option>
-          {appConfig.categories.map((category) => <option key={category}>{category}</option>)}
+          {categories.map((category) => <option key={category}>{category}</option>)}
         </Select>
       </div>
       <Select label="Link to product" name="linkedProductId" value={form.linkedProductId} onChange={(event) => setForm({ ...form, linkedProductId: event.target.value })}>

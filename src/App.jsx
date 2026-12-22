@@ -9,6 +9,9 @@ import AdminProducts from "./features/admin/pages/AdminProducts";
 import AdminSettings from "./features/admin/pages/AdminSettings";
 import AdminPromotions from "./features/admin/pages/AdminPromotions";
 import AdminHero from "./features/admin/pages/AdminHero";
+import AdminModals from "./features/admin/pages/AdminModals";
+import AdminDiscounts from "./features/admin/pages/AdminDiscounts";
+import AdminPushAlerts from "./features/admin/pages/AdminPushAlerts";
 import { isAdminSignedIn } from "./services/authService";
 
 function AdminGuard({ children }) {
@@ -44,6 +47,9 @@ export default function App() {
       >
         <Route index element={<AdminDashboard />} />
         <Route path="products" element={<AdminProducts />} />
+        <Route path="modals" element={<AdminModals />} />
+        <Route path="discounts" element={<AdminDiscounts />} />
+        <Route path="push" element={<AdminPushAlerts />} />
         <Route path="promotions" element={<AdminPromotions />} />
         <Route path="hero" element={<AdminHero />} />
         <Route path="settings" element={<AdminSettings />} />

@@ -12,10 +12,12 @@ import {
 import { safeMediaUrl, safeProductImageUrl } from "../server/src/utils/validators.js";
 import {
   sanitizeObject,
+  validatePushMediaDataUrl,
   validatePushPayload,
   validateSubscription,
   verifyAdminPushAuth,
 } from "../api/push/_lib/pushServer.js";
+import { evaluateDiscount as serverEvaluateDiscount } from "../server/src/utils/discount.js";
 
 const TEST_SECRET = "test-jwt-secret-must-be-at-least-32-chars";
 const TEST_ADMIN_PASSWORD = "test-desk-password";
@@ -201,4 +203,45 @@ test("verifyAdminPushAuth enforces constant-time secret matching", () => {
     false,
   );
   assert.equal(verifyAdminPushAuth({ headers: {} }, envMock).ok, false);
+});
+
+test("push media validator rejects SVG and accepts bounded WebP", () => {
+  const valid = validatePushMediaDataUrl("data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAv");
+  assert.equal(valid.mimeType, "image/webp");
+  assert.throws(() => validatePushMediaDataUrl("data:image/svg+xml;base64,PHN2Zz48L3N2Zz4="));
+  assert.throws(() => validatePushMediaDataUrl("data:text/html;base64,PHNjcmlwdD48L3NjcmlwdD4="));
+});
+
+test("server discount helper blocks inactive codes and caps totals cleanly", () => {
+  const inactive = serverEvaluateDiscount({ code: "OLD50", type: "percentage", value: 50, isActive: false }, 4000);
+  assert.equal(inactive.ok, false);
+  assert.equal(inactive.message, "This discount code is not active right now.");
+  const fixed = serverEvaluateDiscount({ code: "BIG", type: "fixed", value: 9000, isActive: true }, 1500);
+  assert.equal(fixed.ok, true);
+  assert.equal(fixed.discountAmount, 1500);
+});
+
+test("Express protects modal and discount admin write endpoints with JWT", async () => {
+  const app = createApp({
+    jwtSecret: TEST_SECRET,
+    adminPassword: TEST_ADMIN_PASSWORD,
+    corsOrigins: ["http://127.0.0.1:5173"],
+  });
+  const server = await new Promise((resolve) => {
+    const instance = app.listen(0, "127.0.0.1", () => resolve(instance));
+  });
+  try {
+    const { port } = server.address();
+    const base = `http://127.0.0.1:${port}`;
+    const resModal = await fetch(`${base}/api/modals`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ internalName: "Blocked", headline: "No auth" }),
+    });
+    assert.equal(resModal.status, 401);
+    const resDisc = await fetch(`${base}/api/discounts`);
+    assert.equal(resDisc.status, 401);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
 });

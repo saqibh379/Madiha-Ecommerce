@@ -11,7 +11,10 @@ import { createSettingsRouter } from "./routes/settingsRoutes.js";
 import { createPromotionRouter } from "./routes/promotionRoutes.js";
 import { createHeroRouter } from "./routes/heroRoutes.js";
 import { createOrderRouter } from "./routes/orderRoutes.js";
+import { createModalRouter } from "./routes/modalRoutes.js";
+import { createDiscountRouter } from "./routes/discountRoutes.js";
 import {
+  handlePushMedia,
   handleSend as handlePushSend,
   handleStats as handlePushStats,
   handleSubscribe as handlePushSubscribe,
@@ -38,10 +41,10 @@ export function createApp(overrides = {}) {
         return callback(error);
       },
       methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-      allowedHeaders: ["Content-Type", "Authorization", "Accept"],
+      allowedHeaders: ["Content-Type", "Authorization", "Accept", "x-admin-push-secret"],
     }),
   );
-  app.use(express.json({ limit: "1mb" }));
+  app.use(express.json({ limit: "4mb" }));
   app.use(sanitizeMiddleware);
 
   const requireAdmin = createRequireAdmin(() => config.jwtSecret);
@@ -60,12 +63,16 @@ export function createApp(overrides = {}) {
   app.use("/api/settings", createSettingsRouter({ config, requireAdmin }));
   app.use("/api/promotions", createPromotionRouter({ config, requireAdmin }));
   app.use("/api/hero", createHeroRouter({ config, requireAdmin }));
+  app.use("/api/modals", createModalRouter({ requireAdmin }));
+  app.use("/api/discounts", createDiscountRouter({ requireAdmin }));
   app.use("/api/orders", createOrderRouter({ config, requireAdmin }));
 
   app.post("/api/push/subscribe", (req, res) => handlePushSubscribe(req, res));
   app.post("/api/push/unsubscribe", (req, res) => handlePushUnsubscribe(req, res));
   app.get("/api/push/stats", (req, res) => handlePushStats(req, res));
   app.post("/api/push/send", (req, res) => handlePushSend(req, res));
+  app.get("/api/push/media", (req, res) => handlePushMedia(req, res));
+  app.post("/api/push/media", (req, res) => handlePushMedia(req, res));
 
   app.use((_req, res) => {
     res.status(404).json({ message: "Route not found." });

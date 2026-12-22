@@ -1,6 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { appConfig } from "../config/appConfig";
 import { sanitizeStored } from "../utils/security";
+import { evaluateDiscount } from "../utils/discount";
+import { formatPrice } from "../utils/currency";
+import { validateDiscountCode } from "../services/discountService";
 import { useProducts } from "./ProductContext";
 import { useSettings } from "./SettingsContext";
 
@@ -19,6 +22,8 @@ export function CartProvider({ children }) {
   const { products } = useProducts();
   const { settings } = useSettings();
   const [items, setItems] = useState(readCart);
+  const [appliedDiscount, setAppliedDiscount] = useState(null);
+  const [discountNotice, setDiscountNotice] = useState("");
   const [isOpen, setIsOpen] = useState(false);
   const [pulse, setPulse] = useState(0);
   const itemsRef = useRef(items);
@@ -101,15 +106,79 @@ export function CartProvider({ children }) {
     setItems((current) => current.filter((item) => item.productId !== productId));
   }, []);
 
-  const clear = useCallback(() => setItems([]), []);
+  const clear = useCallback(() => {
+    setItems([]);
+    setAppliedDiscount(null);
+    setDiscountNotice("");
+  }, []);
   const openCart = useCallback(() => setIsOpen(true), []);
   const closeCart = useCallback(() => setIsOpen(false), []);
+  const clearDiscountNotice = useCallback(() => setDiscountNotice(""), []);
 
   const subtotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);
+
+  const discountEvaluation = useMemo(() => {
+    if (!appliedDiscount) return null;
+    return evaluateDiscount(appliedDiscount, subtotal, (amount) =>
+      formatPrice(amount, settings.currency),
+    );
+  }, [appliedDiscount, subtotal, settings.currency]);
+
+  useEffect(() => {
+    if (!appliedDiscount) return;
+    if (items.length === 0) {
+      setAppliedDiscount(null);
+      setDiscountNotice("");
+      return;
+    }
+    if (discountEvaluation && !discountEvaluation.ok) {
+      const code = appliedDiscount.code;
+      setAppliedDiscount(null);
+      setDiscountNotice(`Code ${code} removed: ${discountEvaluation.message}`);
+    }
+  }, [items.length, appliedDiscount, discountEvaluation]);
+
+  useEffect(() => {
+    if (!isOpen || !appliedDiscount?.code || items.length === 0) return;
+    let cancelled = false;
+    validateDiscountCode(appliedDiscount.code, subtotal, settings.currency).then((result) => {
+      if (cancelled) return;
+      if (!result.ok) {
+        setAppliedDiscount(null);
+        setDiscountNotice(`Code ${appliedDiscount.code} removed: ${result.message}`);
+      } else if (result.discount) {
+        setAppliedDiscount(result.discount);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, appliedDiscount?.code, subtotal, items.length, settings.currency]);
+
+  const applyDiscountCode = useCallback(
+    async (rawCode) => {
+      const result = await validateDiscountCode(rawCode, subtotal, settings.currency);
+      if (!result.ok) {
+        return { ok: false, message: result.message || "Invalid discount code." };
+      }
+      setDiscountNotice("");
+      setAppliedDiscount(result.discount);
+      return { ok: true, code: result.code, label: result.label, discountAmount: result.discountAmount };
+    },
+    [subtotal, settings.currency],
+  );
+
+  const removeDiscountCode = useCallback(() => {
+    setAppliedDiscount(null);
+    setDiscountNotice("");
+  }, []);
+
+  const discountAmount = discountEvaluation?.ok ? discountEvaluation.discountAmount : 0;
+  const discountLabel = discountEvaluation?.ok ? discountEvaluation.label : "";
   const threshold = Number(settings.freeDeliveryThreshold) || 0;
   const baseFee = Number(settings.deliveryFee) || 0;
   const deliveryFee = items.length && threshold > 0 && subtotal >= threshold ? 0 : items.length ? baseFee : 0;
-  const total = subtotal + deliveryFee;
+  const total = Math.max(0, subtotal - discountAmount + deliveryFee);
   const count = items.reduce((sum, item) => sum + item.qty, 0);
 
   const value = useMemo(
@@ -117,6 +186,13 @@ export function CartProvider({ children }) {
       items,
       count,
       subtotal,
+      appliedDiscount: discountEvaluation?.ok ? appliedDiscount : null,
+      discountAmount,
+      discountLabel,
+      discountNotice,
+      clearDiscountNotice,
+      applyDiscountCode,
+      removeDiscountCode,
       deliveryFee,
       total,
       isOpen,
@@ -128,7 +204,29 @@ export function CartProvider({ children }) {
       openCart,
       closeCart,
     }),
-    [items, count, subtotal, deliveryFee, total, isOpen, pulse, addItem, updateQty, removeItem, clear, openCart, closeCart],
+    [
+      items,
+      count,
+      subtotal,
+      appliedDiscount,
+      discountEvaluation,
+      discountAmount,
+      discountLabel,
+      discountNotice,
+      clearDiscountNotice,
+      applyDiscountCode,
+      removeDiscountCode,
+      deliveryFee,
+      total,
+      isOpen,
+      pulse,
+      addItem,
+      updateQty,
+      removeItem,
+      clear,
+      openCart,
+      closeCart,
+    ],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

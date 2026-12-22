@@ -306,3 +306,57 @@ Routes (implemented in Vercel Serverless `api/push/*` and mounted in `server/src
 | POST | `/api/push/unsubscribe` | Public | Delete subscription by endpoint |
 | GET | `/api/push/stats` | Admin (`ADMIN_PUSH_SECRET` or JWT) | Return configured state, subscriber count, and last 10 logs |
 | POST | `/api/push/send` | Admin (`ADMIN_PUSH_SECRET` or JWT) | Broadcast push notification, prune `404`/`410`, log delivery counts |
+| POST | `/api/push/media` | Admin (`ADMIN_PUSH_SECRET` or JWT) | Validate & store compressed raster image (`push_media`) returning `/api/push/media?id=...` |
+| GET | `/api/push/media?id=...` | Public | Serve stored raster image with `nosniff` and `default-src 'none'` CSP |
+
+## Custom Modals (`custom_modals`)
+
+```js
+{
+  _id: String,            // "mdl_<uuid>"
+  internalName: String,   // required, max 80 chars
+  eyebrow: String,        // optional, max 48 chars
+  headline: String,       // required, max 140 chars
+  body: String,           // optional, max 500 chars
+  image: String,          // optional https://, /, or bounded raster data:image/*
+  ctaLabel: String,       // optional, max 40 chars
+  ctaTarget: "home" | "catalog" | "featured" | "category" | "product" | "promo_code",
+  ctaCategory: String,
+  ctaProductId: String,
+  promoCode: String,      // uppercase, max 24 chars
+  delayMs: Number,        // 0..15000
+  isActive: Boolean,      // strict single-active invariant across collection
+  createdAt: Date,
+  updatedAt: Date,
+}
+```
+
+Routes (`server/src/routes/modalRoutes.js`): `GET /api/modals` (public), `POST /api/modals` (admin), `PUT /api/modals/:id` (admin), `PATCH /api/modals/:id/activate` (admin — atomically turns off all other active modals when activating one), `DELETE /api/modals/:id` (admin).
+
+## Discount Codes (`discount_codes`)
+
+```js
+{
+  _id: String,            // "dsc_<uuid>"
+  code: String,           // unique, uppercase A-Z/0-9/-, 2..24 chars
+  type: "percentage" | "fixed",
+  value: Number,          // 1..90 for percentage, >=1 for fixed
+  minOrderAmount: Number, // default 0
+  maxDiscountCap: Number | null, // optional cap for percentage codes
+  expiresAt: Date | null,
+  note: String,           // max 140 chars
+  isActive: Boolean,      // only active non-expired codes accepted
+  usageCount: Number,     // incremented on successful order creation
+  createdAt: Date,
+  updatedAt: Date,
+}
+```
+
+Routes (`server/src/routes/discountRoutes.js`): `GET /api/discounts` (admin), `POST /api/discounts/validate` (public — enforces active-only, expiry, minOrderAmount), `POST /api/discounts` (admin), `PUT /api/discounts/:id` (admin), `PATCH /api/discounts/:id/toggle` (admin), `DELETE /api/discounts/:id` (admin).
+
+## Updated Product & Order Fields
+
+- `products.category`: dynamic string (2..40 chars, `^[A-Za-z0-9 &/'-]+$`), allowing custom admin categories beyond the 5 starter categories.
+- `products.images`: up to 6 validated image URLs or compressed raster data URIs.
+- `PATCH /api/products/:id/status`: admin inline toggle for `active`, `stock`, and `isFeatured`.
+- `orders`: includes `discountCode`, `discountLabel`, and `discountAmount`. `POST /api/orders` re-validates discount codes server-side and rolls back stock if a submitted code is inactive, expired, or below `minOrderAmount`.

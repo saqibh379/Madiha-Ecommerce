@@ -1,11 +1,27 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { appConfig } from "../config/appConfig";
 import * as productService from "../services/productService";
+import { sanitizeStored } from "../utils/security";
 
 const ProductContext = createContext(null);
+const CATEGORY_PATTERN = /^[A-Za-z0-9 &/'-]+$/;
+
+function readCustomCategories() {
+  try {
+    const parsed = sanitizeStored(
+      JSON.parse(localStorage.getItem(appConfig.storageKeys.customCategories) || "[]"),
+    );
+    return Array.isArray(parsed)
+      ? parsed.map((item) => String(item || "").trim()).filter(Boolean)
+      : [];
+  } catch {
+    return [];
+  }
+}
 
 export function ProductProvider({ children }) {
   const [products, setProducts] = useState([]);
+  const [customCategories, setCustomCategories] = useState(readCustomCategories);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -55,6 +71,72 @@ export function ProductProvider({ children }) {
     return saved;
   }, []);
 
+  const patchProductStatus = useCallback(async (id, patch) => {
+    const saved = await productService.patchStatus(id, patch);
+    setProducts((current) => current.map((item) => (item._id === id ? saved : item)));
+    return saved;
+  }, []);
+
+  const duplicateProduct = useCallback(async (product) => {
+    const copy = await productService.create({
+      name: `${product.name} (Copy)`,
+      category: product.category,
+      price: product.price,
+      compareAtPrice: product.compareAtPrice,
+      stock: product.stock,
+      sku: "",
+      description: product.description,
+      images: product.images || [],
+      imageFit: product.imageFit || "cover",
+      isFeatured: false,
+      featured: false,
+      offerBadge: product.offerBadge || "",
+      active: false,
+    });
+    setProducts((current) => [copy, ...current.filter((item) => item._id !== copy._id)]);
+    return copy;
+  }, []);
+
+  const addCategory = useCallback((rawName) => {
+    const name = String(rawName || "").trim();
+    if (name.length < 2 || name.length > 40 || !CATEGORY_PATTERN.test(name)) {
+      throw new Error("Enter a category name (2–40 letters or numbers).");
+    }
+    setCustomCategories((current) => {
+      if (
+        appConfig.categories.some((item) => item.toLowerCase() === name.toLowerCase()) ||
+        current.some((item) => item.toLowerCase() === name.toLowerCase())
+      ) {
+        return current;
+      }
+      const next = [...current, name];
+      try {
+        localStorage.setItem(appConfig.storageKeys.customCategories, JSON.stringify(next));
+      } catch {
+        // Ignore quota errors
+      }
+      return next;
+    });
+    return name;
+  }, []);
+
+  const categories = useMemo(() => {
+    const seen = new Set();
+    const list = [];
+    for (const entry of [
+      ...appConfig.categories,
+      ...customCategories,
+      ...products.map((item) => item.category),
+    ]) {
+      const clean = String(entry || "").trim();
+      const key = clean.toLowerCase();
+      if (!clean || seen.has(key)) continue;
+      seen.add(key);
+      list.push(clean);
+    }
+    return list;
+  }, [customCategories, products]);
+
   const restoreSamples = useCallback(async () => {
     const data = await productService.resetToSeed();
     setProducts(data);
@@ -64,7 +146,7 @@ export function ProductProvider({ children }) {
   const value = useMemo(
     () => ({
       products,
-      categories: appConfig.categories,
+      categories,
       loading,
       error,
       refresh,
@@ -73,10 +155,14 @@ export function ProductProvider({ children }) {
       deleteProduct,
       updateStockAndPrice,
       toggleFeatured,
+      patchProductStatus,
+      duplicateProduct,
+      addCategory,
       restoreSamples,
     }),
     [
       products,
+      categories,
       loading,
       error,
       refresh,
@@ -85,6 +171,9 @@ export function ProductProvider({ children }) {
       deleteProduct,
       updateStockAndPrice,
       toggleFeatured,
+      patchProductStatus,
+      duplicateProduct,
+      addCategory,
       restoreSamples,
     ],
   );

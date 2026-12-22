@@ -1,6 +1,7 @@
 import { appConfig } from "../config/appConfig";
 import { apiClient } from "./apiClient";
 import { sanitizeStored } from "../utils/security";
+import { recordLocalDiscountUsage, validateDiscountCode } from "./discountService";
 
 const wait = (ms = 140) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -42,13 +43,26 @@ export async function createOrder(input) {
       price: item.price,
     })),
     subtotal: Number(input.subtotal) || 0,
+    discountCode: String(input.discountCode || "").trim().toUpperCase(),
+    discountLabel: String(input.discountLabel || "").trim(),
+    discountAmount: Math.max(0, Number(input.discountAmount) || 0),
     deliveryFee: Number(input.deliveryFee) || 0,
-    total: Number(input.total) || 0,
+    total: Math.max(0, Number(input.total) || 0),
     currency: input.currency || "PKR",
     channel: "whatsapp",
   };
 
   if (appConfig.useRemoteApi) return apiClient.post("/api/orders", order);
+
+  if (order.discountCode) {
+    const check = await validateDiscountCode(order.discountCode, order.subtotal, order.currency);
+    if (!check.ok) {
+      throw new Error(check.message || "Discount code is no longer valid.");
+    }
+    order.discountAmount = check.discountAmount;
+    order.discountLabel = check.label;
+    order.total = Math.max(0, order.subtotal - check.discountAmount + order.deliveryFee);
+  }
 
   await wait();
   const record = {
@@ -60,5 +74,6 @@ export async function createOrder(input) {
   const existing = readOrders();
   existing.unshift(record);
   localStorage.setItem(appConfig.storageKeys.orders, JSON.stringify(existing.slice(0, 100)));
+  if (order.discountCode) recordLocalDiscountUsage(order.discountCode);
   return record;
 }

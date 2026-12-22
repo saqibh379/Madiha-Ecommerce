@@ -11,7 +11,8 @@ const productSchema = new mongoose.Schema(
     category: {
       type: String,
       required: true,
-      enum: ["Apparel", "Accessories", "Footwear", "Beauty", "Home"],
+      trim: true,
+      maxlength: 40,
       index: true,
     },
     price: { type: Number, required: true, min: 0 },

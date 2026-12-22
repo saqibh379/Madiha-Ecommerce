@@ -122,3 +122,10 @@ Added `server/` backend with Mongoose schemas matching `docs/MONGODB_ATLAS_SCHEM
 ### 2026-12-20 — PWA update prompt & Web Push API
 
 Switched PWA service worker to `injectManifest` (`src/sw.js`) with `registerType: "prompt"` and excluded `/api/` from SPA fallback rewrites in `vercel.json`. Added Vercel Serverless push routes (`api/push/{subscribe,unsubscribe,stats,send}.js` + `_lib/pushServer.js`) with `https://` endpoint validation, prototype-pollution stripping (`sanitizeObject`), constant-time `ADMIN_PUSH_SECRET` auth (`crypto.timingSafeEqual`), HS256 JWT fallback verification, strict title/body length bounds (80/200 chars), safe `image`/`url` validation, and automatic pruning of expired (`404`/`410`) push subscriptions. Only `VITE_VAPID_PUBLIC_KEY` is exposed to the frontend.
+
+### 2026-12-21 — Store Desk upgrade (Modals, Discounts, Multi-Image & Push Media)
+
+- Added `custom_modals` (`server/src/models/CustomModal.js`, `server/src/routes/modalRoutes.js`) with `requireAdmin` protection, `safeProductImageUrl` validation, and atomic single-active enforcement.
+- Added `discount_codes` (`server/src/models/DiscountCode.js`, `server/src/routes/discountRoutes.js`, `src/utils/discount.js`, `server/src/utils/discount.js`) with linear code validation, `crypto.getRandomValues` / `crypto.randomFillSync` code generation, strict `isActive === true` & expiry checks, bounded math (no negative/`NaN` totals), and server-side re-validation on `POST /api/orders` with stock rollback on rejection.
+- Added `push_media` endpoint (`api/push/media.js` + `handlePushMedia`) restricted to authenticated admin uploads of bounded JPEG/PNG/WebP base64 images (blocks SVG/HTML) and served with `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none'`.
+- Expanded `products` to dynamic validated categories (2–40 chars) and up to 6 validated images per piece, plus `PATCH /api/products/:id/status`.

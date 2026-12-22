@@ -1,12 +1,35 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { GalleryHorizontal, LayoutDashboard, LogOut, Megaphone, Package, Settings } from "lucide-react";
+import {
+  Bell,
+  GalleryHorizontal,
+  Layers,
+  LayoutDashboard,
+  LogOut,
+  Megaphone,
+  Package,
+  Settings,
+  Tag,
+} from "lucide-react";
 import AdminSidebar from "./AdminSidebar";
 import brandLogo from "../../assets/brand/logo-horizontal.png";
 import { useSettings } from "../../context/SettingsContext";
 import { logoutAdmin } from "../../services/authService";
 
 const tabClass = ({ isActive }) =>
-  `whitespace-nowrap rounded-full px-3 py-1.5 text-sm ${isActive ? "bg-ink text-foam" : "bg-sand text-ink"}`;
+  `shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm transition ${
+    isActive ? "bg-ink text-foam" : "bg-sand text-ink"
+  }`;
+
+const MOBILE_TABS = [
+  { to: "/admin", label: "Overview", icon: LayoutDashboard, end: true },
+  { to: "/admin/products", label: "Catalog", icon: Package },
+  { to: "/admin/modals", label: "Modals", icon: Layers },
+  { to: "/admin/discounts", label: "Discounts", icon: Tag },
+  { to: "/admin/push", label: "Push", icon: Bell },
+  { to: "/admin/promotions", label: "Promotions", icon: Megaphone },
+  { to: "/admin/hero", label: "Hero", icon: GalleryHorizontal },
+  { to: "/admin/settings", label: "Settings", icon: Settings },
+];
 
 export default function AdminLayout() {
   const { settings } = useSettings();
@@ -25,27 +48,24 @@ export default function AdminLayout() {
             <img src={brandLogo} alt={settings.storeName} className="h-6 w-auto object-contain" />
             <span className="text-xs uppercase tracking-[0.14em] text-muted">Desk</span>
           </div>
-          <button type="button" onClick={logout} className="inline-flex items-center gap-1 text-sm" aria-label="Sign out">
+          <button
+            type="button"
+            onClick={logout}
+            className="inline-flex items-center gap-1 text-sm"
+            aria-label="Sign out"
+          >
             <LogOut size={16} />
             Sign out
           </button>
         </header>
-        <div className="flex gap-2 overflow-x-auto px-4 py-3 md:hidden">
-          <NavLink to="/admin" end className={tabClass}>
-            <span className="inline-flex items-center gap-1"><LayoutDashboard size={14} /> Overview</span>
-          </NavLink>
-          <NavLink to="/admin/products" className={tabClass}>
-            <span className="inline-flex items-center gap-1"><Package size={14} /> Catalog</span>
-          </NavLink>
-          <NavLink to="/admin/promotions" className={tabClass}>
-            <span className="inline-flex items-center gap-1"><Megaphone size={14} /> Promotions</span>
-          </NavLink>
-          <NavLink to="/admin/hero" className={tabClass}>
-            <span className="inline-flex items-center gap-1"><GalleryHorizontal size={14} /> Hero</span>
-          </NavLink>
-          <NavLink to="/admin/settings" className={tabClass}>
-            <span className="inline-flex items-center gap-1"><Settings size={14} /> Settings</span>
-          </NavLink>
+        <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-3 md:hidden">
+          {MOBILE_TABS.map(({ to, label, icon: Icon, end }) => (
+            <NavLink key={to} to={to} end={end} className={tabClass}>
+              <span className="inline-flex items-center gap-1">
+                <Icon size={14} /> {label}
+              </span>
+            </NavLink>
+          ))}
         </div>
         <main className="mx-auto max-w-5xl px-4 py-6 md:px-8 md:py-8">
           <Outlet />

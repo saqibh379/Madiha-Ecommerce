@@ -69,6 +69,9 @@ export const appConfig = {
     hero: `${prefix}hero`,
     announcementDismiss: `${prefix}announcement_dismissed`,
     promoSeen: `${prefix}promo_seen`,
+    customCategories: `${prefix}custom_categories`,
+    customModals: `${prefix}custom_modals`,
+    discountCodes: `${prefix}discount_codes`,
     envSeedVersion: `${prefix}env_seed_version`,
   },
   defaultSettings: {

@@ -21,18 +21,40 @@ async function uniqueSlug(name, currentId) {
   return slug;
 }
 
-function validateProductInput(input, categories) {
+const CATEGORY_PATTERN = /^[A-Za-z0-9 &/'-]+$/;
+
+function validateCategory(rawCategory) {
+  const category = String(rawCategory || "").trim();
+  if (category.length < 2 || category.length > 40 || !CATEGORY_PATTERN.test(category)) {
+    throw httpError(400, "Choose or enter a valid category (2–40 characters).");
+  }
+  return category;
+}
+
+function validateProductImages(input) {
+  const list = Array.isArray(input?.images)
+    ? input.images
+    : input?.image
+      ? [input.image]
+      : [];
+  const cleaned = [];
+  for (const entry of list.slice(0, 6)) {
+    const validated = safeProductImageUrl(entry);
+    if (validated) cleaned.push(validated);
+  }
+  return cleaned;
+}
+
+function validateProductInput(input) {
   const name = String(input?.name || "").trim();
-  const category = String(input?.category || "").trim();
+  const category = validateCategory(input?.category);
   const price = Number(input?.price);
   const stock = Number(input?.stock);
   const description = String(input?.description || "").trim();
-  const rawImage = Array.isArray(input?.images) ? input.images[0] : input?.image;
-  const validatedImage = safeProductImageUrl(rawImage);
+  const images = validateProductImages(input);
   const imageFit = input?.imageFit === "contain" ? "contain" : "cover";
 
   if (name.length < 2) throw httpError(400, "Give the piece a name.");
-  if (!categories.includes(category)) throw httpError(400, "Choose a valid category.");
   if (!Number.isFinite(price) || price < 0) throw httpError(400, "Price must be zero or more.");
   if (!Number.isInteger(stock) || stock < 0) throw httpError(400, "Stock must be a whole number.");
   if (description.length < 8) throw httpError(400, "Add a short description.");
@@ -55,7 +77,7 @@ function validateProductInput(input, categories) {
     description,
     compareAtPrice,
     sku: String(input?.sku || "").trim(),
-    images: validatedImage ? [validatedImage] : [],
+    images,
     imageFit,
     isFeatured,
     featured: isFeatured,
@@ -64,7 +86,7 @@ function validateProductInput(input, categories) {
   };
 }
 
-export function createProductRouter({ config, requireAdmin }) {
+export function createProductRouter({ requireAdmin }) {
   const router = Router();
 
   router.get("/", async (_req, res, next) => {
@@ -99,7 +121,7 @@ export function createProductRouter({ config, requireAdmin }) {
 
   router.post("/", requireAdmin, async (req, res, next) => {
     try {
-      const nextData = validateProductInput(req.body, config.categories);
+      const nextData = validateProductInput(req.body);
       const slug = await uniqueSlug(nextData.name);
       const sku = nextData.sku || `MAD-${Date.now().toString().slice(-6)}`;
       const created = await Product.create({
@@ -119,7 +141,7 @@ export function createProductRouter({ config, requireAdmin }) {
       const existing = await Product.findById(req.params.id);
       if (!existing) return res.status(404).json({ message: "This piece is no longer in the catalog." });
 
-      const nextData = validateProductInput(req.body, config.categories);
+      const nextData = validateProductInput(req.body);
       const slug = await uniqueSlug(nextData.name, req.params.id);
       Object.assign(existing, nextData, {
         slug,
@@ -145,6 +167,36 @@ export function createProductRouter({ config, requireAdmin }) {
       const updated = await Product.findByIdAndUpdate(
         req.params.id,
         { $set: { stock, price } },
+        { new: true, runValidators: true },
+      ).lean();
+      if (!updated) return res.status(404).json({ message: "This piece is no longer in the catalog." });
+      return res.json(updated);
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  router.patch("/:id/status", requireAdmin, async (req, res, next) => {
+    try {
+      const update = {};
+      if (typeof req.body?.active === "boolean") update.active = req.body.active;
+      if (typeof req.body?.isFeatured === "boolean") {
+        update.isFeatured = req.body.isFeatured;
+        update.featured = req.body.isFeatured;
+      }
+      if (req.body?.stock !== undefined) {
+        const stock = Number(req.body.stock);
+        if (!Number.isInteger(stock) || stock < 0) {
+          return res.status(400).json({ message: "Stock must be a whole number." });
+        }
+        update.stock = stock;
+      }
+      if (Object.keys(update).length === 0) {
+        return res.status(400).json({ message: "Provide at least one status field to update." });
+      }
+      const updated = await Product.findByIdAndUpdate(
+        req.params.id,
+        { $set: update },
         { new: true, runValidators: true },
       ).lean();
       if (!updated) return res.status(404).json({ message: "This piece is no longer in the catalog." });

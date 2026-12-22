@@ -11,6 +11,41 @@ const MAX_BODY_LENGTH = 200;
 const MAX_TAG_LENGTH = 64;
 const MAX_URL_LENGTH = 500;
 const MAX_SECRET_LENGTH = 256;
+const MAX_PUSH_MEDIA_CHARS = 450000;
+const ALLOWED_PUSH_MEDIA_PREFIXES = [
+  { prefix: "data:image/jpeg;base64,", mime: "image/jpeg" },
+  { prefix: "data:image/png;base64,", mime: "image/png" },
+  { prefix: "data:image/webp;base64,", mime: "image/webp" },
+];
+
+function isValidBase64(payload) {
+  if (typeof payload !== "string" || payload.length < 16) return false;
+  for (let i = 0; i < payload.length; i += 1) {
+    const code = payload.charCodeAt(i);
+    const upper = code >= 65 && code <= 90;
+    const lower = code >= 97 && code <= 122;
+    const digit = code >= 48 && code <= 57;
+    if (!upper && !lower && !digit && code !== 43 && code !== 47 && code !== 61) return false;
+  }
+  return true;
+}
+
+export function validatePushMediaDataUrl(value) {
+  const raw = String(value ?? "").trim();
+  if (!raw || raw.length > MAX_PUSH_MEDIA_CHARS) {
+    throw new Error("Uploaded notification image must be 320 KB or smaller.");
+  }
+  const head = raw.slice(0, 32).toLowerCase();
+  const matched = ALLOWED_PUSH_MEDIA_PREFIXES.find((entry) => head.startsWith(entry.prefix));
+  if (!matched) {
+    throw new Error("Only JPG, PNG, and WebP images are allowed.");
+  }
+  const base64 = raw.slice(matched.prefix.length);
+  if (!isValidBase64(base64)) {
+    throw new Error("Uploaded image data is invalid.");
+  }
+  return { mimeType: matched.mime, base64 };
+}
 
 let cachedClient = null;
 let cachedDb = null;
@@ -438,5 +473,70 @@ export async function handleSend(req, res) {
     return respond(res, 200, { ok: true, sent, failed, pruned, total: subscriptions.length });
   } catch (error) {
     return respond(res, 400, { message: error.message || "Could not send push notifications." });
+  }
+}
+
+export async function handlePushMedia(req, res) {
+  if (req.method === "GET") {
+    if (!process.env.MONGODB_URI) {
+      return respond(res, 503, { configured: false, message: "Media storage is not configured." });
+    }
+    const id = String(req.query?.id || "").trim();
+    if (!id || id.length > 48 || !/^med_[0-9a-f-]+$/i.test(id)) {
+      return respond(res, 400, { message: "Invalid media id." });
+    }
+    try {
+      const db = await getDb();
+      const doc = await db.collection("push_media").findOne({ _id: id });
+      if (!doc) return respond(res, 404, { message: "Media not found." });
+      const buffer = Buffer.from(String(doc.base64 || ""), "base64");
+      res.setHeader("Content-Type", doc.mimeType || "image/webp");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Content-Security-Policy", "default-src 'none'");
+      res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      return res.status(200).send(buffer);
+    } catch {
+      return respond(res, 500, { message: "Could not read notification image." });
+    }
+  }
+
+  if (req.method !== "POST") {
+    return respond(res, 405, { message: "Method not allowed." });
+  }
+
+  const status = getPushStatus();
+  if (!status.configured) {
+    return respond(res, 503, {
+      configured: false,
+      message: "Push API waiting for VAPID & MongoDB Atlas keys in Vercel.",
+    });
+  }
+  const auth = verifyAdminPushAuth(req);
+  if (!auth.ok) {
+    return respond(res, 401, { message: "Admin push authentication required." });
+  }
+  try {
+    const body = parseBody(req);
+    const { mimeType, base64 } = validatePushMediaDataUrl(body.dataUrl);
+    const db = await getDb();
+    const id = `med_${crypto.randomUUID()}`;
+    await db.collection("push_media").insertOne({
+      _id: id,
+      mimeType,
+      base64,
+      createdAt: new Date(),
+    });
+    const stale = await db
+      .collection("push_media")
+      .find({}, { projection: { _id: 1 } })
+      .sort({ createdAt: -1 })
+      .skip(60)
+      .toArray();
+    if (stale.length > 0) {
+      await db.collection("push_media").deleteMany({ _id: { $in: stale.map((item) => item._id) } });
+    }
+    return respond(res, 201, { ok: true, url: `/api/push/media?id=${id}` });
+  } catch (error) {
+    return respond(res, 400, { message: error.message || "Could not upload notification image." });
   }
 }

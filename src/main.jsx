@@ -9,6 +9,8 @@ import { ProductProvider } from "./context/ProductContext";
 import { CartProvider } from "./context/CartContext";
 import { PromotionProvider } from "./context/PromotionContext";
 import { HeroProvider } from "./context/HeroContext";
+import { ModalProvider } from "./context/ModalContext";
+import { ToastProvider } from "./context/ToastContext";
 import "./index.css";
 
 applyEnvSeed();
@@ -21,17 +23,21 @@ document
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <BrowserRouter>
-      <SettingsProvider>
-        <ProductProvider>
-          <PromotionProvider>
-            <HeroProvider>
-            <CartProvider>
-              <App />
-            </CartProvider>
-            </HeroProvider>
-          </PromotionProvider>
-        </ProductProvider>
-      </SettingsProvider>
+      <ToastProvider>
+        <SettingsProvider>
+          <ProductProvider>
+            <PromotionProvider>
+              <ModalProvider>
+                <HeroProvider>
+                  <CartProvider>
+                    <App />
+                  </CartProvider>
+                </HeroProvider>
+              </ModalProvider>
+            </PromotionProvider>
+          </ProductProvider>
+        </SettingsProvider>
+      </ToastProvider>
     </BrowserRouter>
   </StrictMode>,
 );

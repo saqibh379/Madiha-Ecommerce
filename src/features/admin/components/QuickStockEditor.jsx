@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Minus, Plus } from "lucide-react";
 import Button from "../../../components/common/Button";
 
 export default function QuickStockEditor({ product, onSave }) {
@@ -12,13 +13,15 @@ export default function QuickStockEditor({ product, onSave }) {
     setPrice(product.price);
   }, [product._id, product.stock, product.price]);
 
-  const dirty = Number(stock) !== product.stock || Number(price) !== product.price;
+  const numericStock = Number(stock);
+  const numericPrice = Number(price);
+  const dirty = numericStock !== product.stock || numericPrice !== product.price;
 
-  const save = async () => {
+  const commit = async (nextStock, nextPrice) => {
     setSaving(true);
     setError("");
     try {
-      await onSave(product._id, { stock: Number(stock), price: Number(price) });
+      await onSave(product._id, { stock: Math.max(0, Math.floor(Number(nextStock) || 0)), price: Math.max(0, Number(nextPrice) || 0) });
     } catch (err) {
       setError(err.message || "Could not save.");
     } finally {
@@ -26,25 +29,54 @@ export default function QuickStockEditor({ product, onSave }) {
     }
   };
 
+  const stepStock = (delta) => {
+    const next = Math.max(0, (Number(stock) || 0) + delta);
+    setStock(next);
+    commit(next, numericPrice);
+  };
+
   return (
-    <div className="flex flex-wrap items-end gap-3">
-      <label className="block" htmlFor={`stock-${product._id}`}>
-        <span className="mb-1.5 block text-sm font-medium leading-5">Stock</span>
-        <div className="w-24">
+    <div className="flex flex-wrap items-end gap-2.5">
+      <div>
+        <span className="mb-1.5 block text-xs font-medium uppercase tracking-[0.12em] text-muted">
+          Stock
+        </span>
+        <div className="inline-flex h-11 items-center rounded-2xl border border-line bg-foam">
+          <button
+            type="button"
+            disabled={saving || Number(stock) <= 0}
+            onClick={() => stepStock(-1)}
+            className="grid h-11 w-9 place-items-center text-ink hover:bg-sand disabled:opacity-40 rounded-l-2xl"
+            aria-label={`Decrease stock for ${product.name}`}
+          >
+            <Minus size={14} />
+          </button>
           <input
             id={`stock-${product._id}`}
             type="number"
             min="0"
             value={stock}
             onChange={(event) => setStock(event.target.value)}
-            className="field"
+            className="w-12 bg-transparent text-center text-sm font-medium outline-none"
             aria-label={`Stock for ${product.name}`}
           />
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => stepStock(1)}
+            className="grid h-11 w-9 place-items-center text-ink hover:bg-sand disabled:opacity-40 rounded-r-2xl"
+            aria-label={`Increase stock for ${product.name}`}
+          >
+            <Plus size={14} />
+          </button>
         </div>
-      </label>
+      </div>
+
       <label className="block" htmlFor={`price-${product._id}`}>
-        <span className="mb-1.5 block text-sm font-medium leading-5">Price</span>
-        <div className="w-28">
+        <span className="mb-1.5 block text-xs font-medium uppercase tracking-[0.12em] text-muted">
+          Price
+        </span>
+        <div className="w-24">
           <input
             id={`price-${product._id}`}
             type="number"
@@ -56,10 +88,11 @@ export default function QuickStockEditor({ product, onSave }) {
           />
         </div>
       </label>
-      <Button size="md" variant="secondary" disabled={!dirty || saving} onClick={save}>
+
+      <Button size="md" variant="secondary" disabled={!dirty || saving} onClick={() => commit(numericStock, numericPrice)}>
         {saving ? "Saving" : "Save"}
       </Button>
-      {error ? <span className="pb-3 text-xs leading-4 text-clay">{error}</span> : null}
+      {error ? <span className="pb-2 text-xs leading-4 text-clay">{error}</span> : null}
     </div>
   );
 }

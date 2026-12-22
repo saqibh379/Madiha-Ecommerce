@@ -9,6 +9,12 @@ import {
   youtubeVideoId,
 } from "../src/utils/mediaUrl.js";
 import { sanitizeStored, secretsMatch } from "../src/utils/security.js";
+import {
+  evaluateDiscount,
+  generatePromoCode,
+  normalizeDiscountCode,
+  validateDiscountInput,
+} from "../src/utils/discount.js";
 
 test("secretsMatch accepts an exact secret and rejects near misses", () => {
   assert.equal(secretsMatch("desk-secret", "desk-secret"), true);
@@ -103,4 +109,42 @@ test("product image urls allow http, https, root paths, and bounded raster data 
   assert.equal(safeProductImageUrlLenient("data:image/svg+xml;base64,PHN2Zz48L3N2Zz4="), "");
   assert.equal(safeProductImageUrlLenient("javascript:alert(1)"), "");
   assert.equal(safeProductImageUrlLenient(validWebp), validWebp);
+});
+
+test("discount engine enforces active-only, expiry, min order, cap, and non-negative math", () => {
+  assert.equal(normalizeDiscountCode("  mdh10 "), "MDH10");
+  const generated = generatePromoCode("MDH");
+  assert.match(generated, /^MDH-[A-Z0-9]{5}$/);
+
+  const activePct = validateDiscountInput({
+    code: "save10",
+    type: "percentage",
+    value: 10,
+    minOrderAmount: 2000,
+    maxDiscountCap: 1500,
+    isActive: true,
+  });
+  assert.equal(activePct.code, "SAVE10");
+  assert.equal(evaluateDiscount(activePct, 5000).discountAmount, 500);
+  assert.equal(evaluateDiscount(activePct, 25000).discountAmount, 1500);
+  assert.equal(evaluateDiscount(activePct, 1000).ok, false);
+  assert.equal(evaluateDiscount(activePct, 1000).reason, "min_order");
+
+  const inactive = { ...activePct, code: "OLD50", isActive: false };
+  const inactiveRes = evaluateDiscount(inactive, 5000);
+  assert.equal(inactiveRes.ok, false);
+  assert.equal(inactiveRes.message, "This discount code is not active right now.");
+
+  const expired = { ...activePct, expiresAt: "2020-01-01T00:00:00.000Z" };
+  const expiredRes = evaluateDiscount(expired, 5000);
+  assert.equal(expiredRes.ok, false);
+  assert.equal(expiredRes.message, "This discount code has expired.");
+
+  const fixedBig = validateDiscountInput({ code: "FLAT5000", type: "fixed", value: 5000, isActive: true });
+  assert.equal(evaluateDiscount(fixedBig, 1200).discountAmount, 1200);
+  assert.equal(evaluateDiscount(fixedBig, 0).discountAmount, 0);
+
+  assert.throws(() => validateDiscountInput({ code: "A", type: "percentage", value: 10 }));
+  assert.throws(() => validateDiscountInput({ code: "BAD!", type: "percentage", value: 10 }));
+  assert.throws(() => validateDiscountInput({ code: "TOO_HIGH", type: "percentage", value: 95 }));
 });

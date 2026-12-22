@@ -1,10 +1,11 @@
 import { useSearchParams } from "react-router-dom";
-import { appConfig } from "../../../config/appConfig";
+import { useProducts } from "../../../context/ProductContext";
 
 export default function CategoryBar() {
+  const { categories } = useProducts();
   const [params, setParams] = useSearchParams();
   const active = params.get("category") || "All";
-  const options = ["All", ...appConfig.categories];
+  const options = ["All", ...categories];
 
   const select = (category) => {
     const next = new URLSearchParams(params);

@@ -16,6 +16,13 @@ export default function ProductCard({ product, onQuickView }) {
   const [limitMessage, setLimitMessage] = useState("");
   const soldOut = product.stock <= 0;
   const low = product.stock > 0 && product.stock <= appConfig.lowStockThreshold;
+  const discountPct =
+    Number(product.compareAtPrice) > Number(product.price) && Number(product.price) > 0
+      ? Math.round(
+          ((Number(product.compareAtPrice) - Number(product.price)) / Number(product.compareAtPrice)) *
+            100,
+        )
+      : 0;
 
   useEffect(() => {
     if (!limitMessage) return undefined;
@@ -49,7 +56,7 @@ export default function ProductCard({ product, onQuickView }) {
           {product.offerBadge ? <Badge tone="clay">{product.offerBadge}</Badge> : null}
           {soldOut ? <Badge tone="clay">Sold out</Badge> : null}
           {!soldOut && low ? <Badge tone="warning">{product.stock} left</Badge> : null}
-          {product.compareAtPrice > product.price ? <Badge tone="moss">Reduced</Badge> : null}
+          {!product.offerBadge && discountPct > 0 ? <Badge tone="moss">{discountPct}% Off</Badge> : null}
         </div>
       </div>
       <div className="mt-3.5 flex items-start justify-between gap-3">

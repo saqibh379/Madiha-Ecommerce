@@ -17,9 +17,15 @@ export default function ProductDetailsPage() {
   const { addItem } = useCart();
   const { settings } = useSettings();
   const [qty, setQty] = useState(1);
+  const [selectedImg, setSelectedImg] = useState(0);
   const [active, setActive] = useState(null);
   const [limitMessage, setLimitMessage] = useState("");
   const { added, flash } = useAddedFlash();
+
+  useEffect(() => {
+    setSelectedImg(0);
+    setQty(1);
+  }, [id]);
 
   useEffect(() => {
     if (!limitMessage) return undefined;
@@ -57,13 +63,37 @@ export default function ProductDetailsPage() {
         <span> / {product.category}</span>
       </p>
       <div className="mt-4 grid gap-8 md:grid-cols-2">
-        <ProductImage
-          src={product.images?.[0]}
-          alt={product.name}
-          fit={product.imageFit}
-          loading="eager"
-          className="aspect-[4/5] w-full rounded-[2rem]"
-        />
+        <div className="space-y-3">
+          <ProductImage
+            src={product.images?.[selectedImg] || product.images?.[0]}
+            alt={product.name}
+            fit={product.imageFit}
+            loading="eager"
+            className="aspect-[4/5] w-full rounded-[2rem]"
+          />
+          {product.images?.length > 1 ? (
+            <div className="flex gap-2.5 overflow-x-auto pb-1">
+              {product.images.map((src, index) => (
+                <button
+                  key={`${src.slice(0, 24)}-${index}`}
+                  type="button"
+                  onClick={() => setSelectedImg(index)}
+                  aria-label={`View image ${index + 1}`}
+                  className={`overflow-hidden rounded-2xl border-2 transition ${
+                    selectedImg === index ? "border-ink" : "border-transparent opacity-70 hover:opacity-100"
+                  }`}
+                >
+                  <ProductImage
+                    src={src}
+                    alt={`${product.name} thumbnail ${index + 1}`}
+                    fit={product.imageFit}
+                    className="h-16 w-14 shrink-0"
+                  />
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
         <div>
           <p className="text-xs uppercase leading-4 tracking-[0.18em] text-muted">{product.sku}</p>
           <h1 className="mt-2 font-display text-5xl leading-none tracking-tight">{product.name}</h1>

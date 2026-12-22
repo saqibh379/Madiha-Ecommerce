@@ -46,7 +46,11 @@ export function appendLocalPushHistory(entry) {
       _id: `log_${crypto.randomUUID()}`,
       title: String(entry.title || "").slice(0, 80),
       body: String(entry.body || "").slice(0, 200),
+      image: String(entry.image || ""),
       url: String(entry.url || "/"),
+      targetType: entry.targetType || "",
+      targetCategory: entry.targetCategory || "",
+      targetProductId: entry.targetProductId || "",
       sent: Number(entry.sent) || 0,
       failed: Number(entry.failed) || 0,
       pruned: Number(entry.pruned) || 0,
@@ -107,7 +111,23 @@ export async function getPushStats() {
   return payload;
 }
 
-export async function sendPushNotification({ title, body, image = "", url = "/", tag }) {
+export async function uploadPushMedia(dataUrl) {
+  const res = await fetch(resolvePushUrl("/media"), {
+    method: "POST",
+    headers: buildAdminHeaders(true),
+    body: JSON.stringify({ dataUrl }),
+  });
+  const payload = sanitizeStored(await res.json().catch(() => ({}))) || {};
+  if (!res.ok) {
+    const err = new Error(payload.message || `Image upload failed (${res.status})`);
+    err.status = res.status;
+    err.configured = payload.configured;
+    throw err;
+  }
+  return payload;
+}
+
+export async function sendPushNotification({ title, body, image = "", url = "/", tag, meta = {} }) {
   const res = await fetch(resolvePushUrl("/send"), {
     method: "POST",
     headers: buildAdminHeaders(true),
@@ -120,11 +140,21 @@ export async function sendPushNotification({ title, body, image = "", url = "/",
     err.configured = payload.configured;
     throw err;
   }
-  appendLocalPushHistory({ title, body, url, sent: payload.sent, failed: payload.failed, pruned: payload.pruned, mode: "live" });
+  appendLocalPushHistory({
+    title,
+    body,
+    image,
+    url,
+    ...meta,
+    sent: payload.sent,
+    failed: payload.failed,
+    pruned: payload.pruned,
+    mode: "live",
+  });
   return payload;
 }
 
-export async function sendLocalTestNotification({ title, body, url = "/" }) {
+export async function sendLocalTestNotification({ title, body, image = "", url = "/", meta = {} }) {
   if (typeof window === "undefined" || !("Notification" in window)) {
     throw new Error("Notifications are not supported in this browser.");
   }
@@ -141,6 +171,7 @@ export async function sendLocalTestNotification({ title, body, url = "/" }) {
     body: String(body || "Test push notification from MDHexpress.").slice(0, 200),
     icon: "/pwa-192x192.png",
     badge: "/favicon.png",
+    ...(image ? { image } : {}),
     tag: "mdhexpress-test",
     data: { url: String(url || "/") },
   };
@@ -150,7 +181,7 @@ export async function sendLocalTestNotification({ title, body, url = "/" }) {
       const registration = await navigator.serviceWorker.getRegistration();
       if (registration && typeof registration.showNotification === "function") {
         await registration.showNotification(String(title || "MDHexpress Test").slice(0, 80), options);
-        appendLocalPushHistory({ title, body, url, sent: 1, failed: 0, pruned: 0, mode: "local-test" });
+        appendLocalPushHistory({ title, body, image, url, ...meta, sent: 1, failed: 0, pruned: 0, mode: "local-test" });
         return { ok: true, mode: "sw" };
       }
     } catch {
@@ -159,6 +190,6 @@ export async function sendLocalTestNotification({ title, body, url = "/" }) {
   }
 
   new Notification(String(title || "MDHexpress Test").slice(0, 80), options);
-  appendLocalPushHistory({ title, body, url, sent: 1, failed: 0, pruned: 0, mode: "local-test" });
+  appendLocalPushHistory({ title, body, image, url, ...meta, sent: 1, failed: 0, pruned: 0, mode: "local-test" });
   return { ok: true, mode: "notification" };
 }
