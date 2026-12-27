@@ -1,7 +1,7 @@
 import { clientsClaim } from "workbox-core";
-import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from "workbox-precaching";
+import { cleanupOutdatedCaches, matchPrecache, precacheAndRoute } from "workbox-precaching";
 import { NavigationRoute, registerRoute } from "workbox-routing";
-import { CacheFirst, NetworkOnly } from "workbox-strategies";
+import { CacheFirst, NetworkFirst, NetworkOnly } from "workbox-strategies";
 import { ExpirationPlugin } from "workbox-expiration";
 import { CacheableResponsePlugin } from "workbox-cacheable-response";
 
@@ -9,7 +9,11 @@ cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST || []);
 clientsClaim();
 
-// Only activate the new waiting SW when the user clicks "Update Now"
+// Activate updated service workers immediately so devices never stay stuck on stale bundles
+self.addEventListener("install", () => {
+  self.skipWaiting();
+});
+
 self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "SKIP_WAITING") {
     self.skipWaiting();
@@ -23,11 +27,28 @@ registerRoute(
   "GET",
 );
 
-// SPA navigation fallback, excluding /api/ serverless routes
+// Always try the network first for HTML navigations so new deployments appear immediately
+const navigationStrategy = new NetworkFirst({
+  cacheName: "html-navigations",
+  networkTimeoutSeconds: 3,
+  plugins: [new CacheableResponsePlugin({ statuses: [200] })],
+});
+
 registerRoute(
-  new NavigationRoute(createHandlerBoundToURL("/index.html"), {
-    denylist: [/^\/api\//],
-  }),
+  new NavigationRoute(
+    async ({ event, request, url }) => {
+      try {
+        return await navigationStrategy.handle({ event, request, url });
+      } catch {
+        const fallback = await matchPrecache("/index.html");
+        if (fallback) return fallback;
+        throw new Error("Offline and no cached app shell available.");
+      }
+    },
+    {
+      denylist: [/^\/api\//],
+    },
+  ),
 );
 
 // Runtime caching for product images (Unsplash)

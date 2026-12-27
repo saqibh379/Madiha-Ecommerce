@@ -5,7 +5,6 @@ import StoreNavbar from "./StoreNavbar";
 import MobileBottomNav from "./MobileBottomNav";
 import Footer from "./Footer";
 import InstallAppModal from "./InstallAppModal";
-import PWAUpdatePrompt from "./PWAUpdatePrompt";
 import FloatingCartBar from "./FloatingCartBar";
 import CartDrawer from "../../features/cart/CartDrawer";
 import AnnouncementBar from "../../features/storefront/components/AnnouncementBar";
@@ -60,7 +59,6 @@ export default function StoreLayout() {
       <MobileBottomNav />
       <CartDrawer />
       <FloatingCartBar mounted={cartBar.mounted} visible={cartBar.visible} />
-      <PWAUpdatePrompt hasCartBar={cartBar.mounted && !isOpen} />
       <InstallAppModal />
       <StorePromoModal />
     </div>

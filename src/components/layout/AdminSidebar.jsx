@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import { logoutAdmin } from "../../services/authService";
 import brandLogo from "../../assets/brand/logo-horizontal.png";
+import Badge from "../common/Badge";
+import { appConfig } from "../../config/appConfig";
 import { useSettings } from "../../context/SettingsContext";
 
 const linkClass = ({ isActive }) =>
@@ -48,6 +50,11 @@ export default function AdminSidebar() {
           alt={settings.storeName}
           className="mt-2 h-7 w-auto object-contain"
         />
+        {appConfig.useRemoteApi ? (
+          <Badge tone="moss" className="mt-2.5">
+            Live Cloud
+          </Badge>
+        ) : null}
       </div>
       <nav className="mt-8 space-y-1">
         {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (

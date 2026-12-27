@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { appConfig } from "../config/appConfig";
 import * as settingsService from "../services/settingsService";
 
@@ -22,9 +22,31 @@ export function SettingsProvider({ children }) {
     }
   }, []);
 
+  const lastSyncRef = useRef(0);
+
   useEffect(() => {
     refresh();
+    lastSyncRef.current = Date.now();
   }, [refresh]);
+
+  useEffect(() => {
+    if (!appConfig.useRemoteApi) return undefined;
+    const syncSilently = () => {
+      if (document.visibilityState !== "visible" || !navigator.onLine) return;
+      const now = Date.now();
+      if (now - lastSyncRef.current < 4000) return;
+      lastSyncRef.current = now;
+      settingsService.getSettings().then((data) => {
+        if (data) setSettings({ ...appConfig.defaultSettings, ...data });
+      }).catch(() => {});
+    };
+    document.addEventListener("visibilitychange", syncSilently);
+    window.addEventListener("focus", syncSilently);
+    return () => {
+      document.removeEventListener("visibilitychange", syncSilently);
+      window.removeEventListener("focus", syncSilently);
+    };
+  }, []);
 
   useEffect(() => {
     document.title = settings.storeName || appConfig.appName;

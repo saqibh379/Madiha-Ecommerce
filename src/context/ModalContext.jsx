@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { appConfig } from "../config/appConfig";
 import * as modalService from "../services/modalService";
 
 const ModalContext = createContext(null);
@@ -23,9 +24,31 @@ export function ModalProvider({ children }) {
     }
   }, []);
 
+  const lastSyncRef = useRef(0);
+
   useEffect(() => {
     refresh();
+    lastSyncRef.current = Date.now();
   }, [refresh]);
+
+  useEffect(() => {
+    if (!appConfig.useRemoteApi) return undefined;
+    const syncSilently = () => {
+      if (document.visibilityState !== "visible" || !navigator.onLine) return;
+      const now = Date.now();
+      if (now - lastSyncRef.current < 4000) return;
+      lastSyncRef.current = now;
+      modalService.getModals().then((list) => {
+        if (Array.isArray(list)) setModals(list);
+      }).catch(() => {});
+    };
+    document.addEventListener("visibilitychange", syncSilently);
+    window.addEventListener("focus", syncSilently);
+    return () => {
+      document.removeEventListener("visibilitychange", syncSilently);
+      window.removeEventListener("focus", syncSilently);
+    };
+  }, []);
 
   const createModal = useCallback(async (input) => {
     const res = await modalService.createModal(input);

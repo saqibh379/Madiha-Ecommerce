@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { appConfig } from "../config/appConfig";
 import { seedPromotions, getPromotions, updatePromotions } from "../services/promotionService";
 
 const PromotionContext = createContext(null);
@@ -20,9 +21,31 @@ export function PromotionProvider({ children }) {
     }
   }, []);
 
+  const lastSyncRef = useRef(0);
+
   useEffect(() => {
     refresh();
+    lastSyncRef.current = Date.now();
   }, [refresh]);
+
+  useEffect(() => {
+    if (!appConfig.useRemoteApi) return undefined;
+    const syncSilently = () => {
+      if (document.visibilityState !== "visible" || !navigator.onLine) return;
+      const now = Date.now();
+      if (now - lastSyncRef.current < 4000) return;
+      lastSyncRef.current = now;
+      getPromotions().then((data) => {
+        if (data) setPromotions(data);
+      }).catch(() => {});
+    };
+    document.addEventListener("visibilitychange", syncSilently);
+    window.addEventListener("focus", syncSilently);
+    return () => {
+      document.removeEventListener("visibilitychange", syncSilently);
+      window.removeEventListener("focus", syncSilently);
+    };
+  }, []);
 
   const savePromotions = useCallback(async (input) => {
     const saved = await updatePromotions(input);

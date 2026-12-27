@@ -1,17 +1,18 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, RefreshCw, X } from "lucide-react";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import { appConfig } from "../../config/appConfig";
 import { useSettings } from "../../context/SettingsContext";
 import Button from "../common/Button";
 
-const UPDATE_CHECK_INTERVAL_MS = 30 * 60 * 1000;
+const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 
 export default function PWAUpdatePrompt({ hasCartBar = false, onVisibilityChange }) {
   const { settings } = useSettings();
   const [dismissed, setDismissed] = useState(false);
   const [justUpdated, setJustUpdated] = useState(false);
   const [updating, setUpdating] = useState(false);
+  const reloadingRef = useRef(false);
 
   const {
     needRefresh: [needRefresh],
@@ -36,7 +37,7 @@ export default function PWAUpdatePrompt({ hasCartBar = false, onVisibilityChange
       document.addEventListener("visibilitychange", onVisibility);
       window.addEventListener("focus", checkForUpdate);
 
-      // 3. Check periodically every 30 minutes while open
+      // 3. Check periodically every 5 minutes while open
       const interval = window.setInterval(checkForUpdate, UPDATE_CHECK_INTERVAL_MS);
 
       return () => {
@@ -46,6 +47,27 @@ export default function PWAUpdatePrompt({ hasCartBar = false, onVisibilityChange
       };
     },
   });
+
+  // Automatically reload once when a newer Service Worker takes over,
+  // unless the user currently has a form/modal dialog open.
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return undefined;
+    const hadController = Boolean(navigator.serviceWorker.controller);
+
+    const onControllerChange = () => {
+      if (!hadController || reloadingRef.current) return;
+      const hasOpenDialog = Boolean(document.querySelector('[role="dialog"]'));
+      if (hasOpenDialog) return;
+      reloadingRef.current = true;
+      sessionStorage.setItem(appConfig.storageKeys.appJustUpdated, "1");
+      window.location.reload();
+    };
+
+    navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
+    return () => {
+      navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
+    };
+  }, []);
 
   useEffect(() => {
     if (sessionStorage.getItem(appConfig.storageKeys.appJustUpdated) === "1") {

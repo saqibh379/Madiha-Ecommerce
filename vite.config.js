@@ -18,7 +18,7 @@ export default defineConfig(({ mode }) => {
         strategies: "injectManifest",
         srcDir: "src",
         filename: "sw.js",
-        registerType: "prompt",
+        registerType: "autoUpdate",
         injectRegister: false,
         includeAssets: [
           "favicon.png",

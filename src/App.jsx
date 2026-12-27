@@ -12,6 +12,8 @@ import AdminHero from "./features/admin/pages/AdminHero";
 import AdminModals from "./features/admin/pages/AdminModals";
 import AdminDiscounts from "./features/admin/pages/AdminDiscounts";
 import AdminPushAlerts from "./features/admin/pages/AdminPushAlerts";
+import PWAUpdatePrompt from "./components/layout/PWAUpdatePrompt";
+import { useCart } from "./context/CartContext";
 import { isAdminSignedIn } from "./services/authService";
 
 function AdminGuard({ children }) {
@@ -29,32 +31,37 @@ function MissingPage() {
 }
 
 export default function App() {
+  const { count, isOpen } = useCart();
+
   return (
-    <Routes>
-      <Route element={<StoreLayout />}>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/product/:id" element={<ProductDetailsPage />} />
-        <Route path="*" element={<MissingPage />} />
-      </Route>
-      <Route path="/admin/login" element={<AdminLogin />} />
-      <Route
-        path="/admin"
-        element={
-          <AdminGuard>
-            <AdminLayout />
-          </AdminGuard>
-        }
-      >
-        <Route index element={<AdminDashboard />} />
-        <Route path="products" element={<AdminProducts />} />
-        <Route path="catalog" element={<AdminProducts />} />
-        <Route path="modals" element={<AdminModals />} />
-        <Route path="discounts" element={<AdminDiscounts />} />
-        <Route path="push" element={<AdminPushAlerts />} />
-        <Route path="promotions" element={<AdminPromotions />} />
-        <Route path="hero" element={<AdminHero />} />
-        <Route path="settings" element={<AdminSettings />} />
-      </Route>
-    </Routes>
+    <>
+      <Routes>
+        <Route element={<StoreLayout />}>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/product/:id" element={<ProductDetailsPage />} />
+          <Route path="*" element={<MissingPage />} />
+        </Route>
+        <Route path="/admin/login" element={<AdminLogin />} />
+        <Route
+          path="/admin"
+          element={
+            <AdminGuard>
+              <AdminLayout />
+            </AdminGuard>
+          }
+        >
+          <Route index element={<AdminDashboard />} />
+          <Route path="products" element={<AdminProducts />} />
+          <Route path="catalog" element={<AdminProducts />} />
+          <Route path="modals" element={<AdminModals />} />
+          <Route path="discounts" element={<AdminDiscounts />} />
+          <Route path="push" element={<AdminPushAlerts />} />
+          <Route path="promotions" element={<AdminPromotions />} />
+          <Route path="hero" element={<AdminHero />} />
+          <Route path="settings" element={<AdminSettings />} />
+        </Route>
+      </Routes>
+      <PWAUpdatePrompt hasCartBar={count > 0 && !isOpen} />
+    </>
   );
 }

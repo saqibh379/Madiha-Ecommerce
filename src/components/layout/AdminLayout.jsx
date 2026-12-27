@@ -12,7 +12,9 @@ import {
   Tag,
 } from "lucide-react";
 import AdminSidebar from "./AdminSidebar";
+import Badge from "../common/Badge";
 import brandLogo from "../../assets/brand/logo-horizontal.png";
+import { appConfig } from "../../config/appConfig";
 import { useSettings } from "../../context/SettingsContext";
 import { useToast } from "../../context/ToastContext";
 import { logoutAdmin } from "../../services/authService";
@@ -60,6 +62,7 @@ export default function AdminLayout() {
           <div className="flex items-center gap-2">
             <img src={brandLogo} alt={settings.storeName} className="h-6 w-auto object-contain" />
             <span className="text-xs uppercase tracking-[0.14em] text-muted">Desk</span>
+            {appConfig.useRemoteApi ? <Badge tone="moss">Live Cloud</Badge> : null}
           </div>
           <button
             type="button"
