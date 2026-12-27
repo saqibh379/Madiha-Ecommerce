@@ -217,43 +217,56 @@ Collection: `orders`
 ```js
 const orderItemSchema = new mongoose.Schema(
   {
-    productId: { type: mongoose.Schema.Types.ObjectId, ref: "Product", required: true },
-    name: { type: String, required: true },
-    qty: { type: Number, required: true, min: 1 },
+    productId: { type: String, required: true },
+    title: { type: String, default: "" },
+    name: { type: String, default: "" },
+    quantity: { type: Number, default: 1, min: 1 },
+    qty: { type: Number, default: 1, min: 1 },
     price: { type: Number, required: true, min: 0 },
+    image: { type: String, default: "" },
   },
   { _id: false }
 );
 
 const orderSchema = new mongoose.Schema(
   {
-    customerName: { type: String, required: true },
-    phone: { type: String, required: true },
-    city: { type: String, default: "" },
-    address: { type: String, required: true },
-    notes: { type: String, default: "" },
+    _id: { type: String },
+    orderNumber: { type: String, index: true }, // e.g., "MDH-1001"
+    customer: {
+      name: { type: String, trim: true, maxlength: 100 },
+      phone: { type: String, trim: true, maxlength: 32 },
+      city: { type: String, trim: true, maxlength: 80 },
+      address: { type: String, trim: true, maxlength: 300 },
+      notes: { type: String, trim: true, maxlength: 400 },
+    },
     items: { type: [orderItemSchema], required: true },
     subtotal: { type: Number, required: true },
+    discountCode: { type: String, default: "" },
+    discountLabel: { type: String, default: "" },
+    discountAmount: { type: Number, default: 0 },
     deliveryFee: { type: Number, required: true },
     total: { type: Number, required: true },
     currency: { type: String, required: true },
-    channel: { type: String, default: "whatsapp" },
+    source: { type: String, default: "whatsapp" },
     status: {
       type: String,
-      enum: ["whatsapp_pending", "confirmed", "cancelled"],
-      default: "whatsapp_pending",
+      enum: ["new", "confirmed", "processing", "dispatched", "delivered", "no_response", "cancelled"],
+      default: "new",
     },
+    adminNote: { type: String, default: "", maxlength: 500 },
   },
   { timestamps: true }
 );
 ```
 
-Phase 1 ids look like `prd_linen_shirt`. When moving seed data into Atlas, either keep string `_id` values or map them once. If you switch to ObjectIds, return those ids from the API and the UI will keep using `_id` as an opaque string.
-
-| Method | Path | Service method | Success |
+| Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
-| GET | `/api/orders` | `getOrders` | `Order[]`, newest first |
-| POST | `/api/orders` | `createOrder` | `201 Order` |
+| POST | `/api/orders` | Public | Validate & record submitted cart (`status: "new"`), increment discount usage |
+| GET | `/api/orders` | Admin JWT | List submitted carts (`?status=` & `?search=`) with per-status `counts` |
+| PATCH | `/api/orders/:id` | Admin JWT | Update single cart `status` and/or `adminNote` |
+| PATCH | `/api/orders/bulk-status` | Admin JWT | Atomically update `status` for `{ ids, status }` |
+| DELETE | `/api/orders/:id` | Admin JWT | Delete a single cart record |
+| POST | `/api/orders/bulk-delete` | Admin JWT | Delete multiple carts for `{ ids }` |
 
 Decrement `stock` inside the create-order transaction so two checkouts cannot oversell the same piece. If stock is short, respond `409` with `{ "message": "..." }`. The service layer already throws `Error` with `message`, which the checkout form shows.
 

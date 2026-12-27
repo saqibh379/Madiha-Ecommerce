@@ -1,22 +1,29 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Bell, Layers, Plus, Tag } from "lucide-react";
+import { Bell, Layers, Plus, ShoppingCart, Tag } from "lucide-react";
 import StatsCards from "../components/StatsCards";
 import Badge from "../../../components/common/Badge";
 import { useProducts } from "../../../context/ProductContext";
 import { useSettings } from "../../../context/SettingsContext";
 import { useModals } from "../../../context/ModalContext";
-import { getOrders } from "../../../services/orderService";
+import { getCarts } from "../../../services/orderService";
 import { formatPrice } from "../../../utils/currency";
 
 export default function AdminDashboard() {
   const { products, loading } = useProducts();
   const { settings } = useSettings();
   const { activeModal } = useModals();
-  const [orders, setOrders] = useState([]);
+  const [orderSummary, setOrderSummary] = useState({ total: 0, newCount: 0 });
 
   useEffect(() => {
-    getOrders().then(setOrders).catch(() => setOrders([]));
+    getCarts()
+      .then((res) =>
+        setOrderSummary({
+          total: Number(res?.total ?? res?.orders?.length) || 0,
+          newCount: Number(res?.counts?.new) || 0,
+        }),
+      )
+      .catch(() => setOrderSummary({ total: 0, newCount: 0 }));
   }, []);
 
   const recent = [...products]
@@ -37,6 +44,18 @@ export default function AdminDashboard() {
           >
             <Plus size={15} />
             Add Product
+          </Link>
+          <Link
+            to="/admin/carts"
+            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-line bg-foam px-4 text-sm font-medium text-ink transition hover:bg-sand"
+          >
+            <ShoppingCart size={15} />
+            View Carts
+            {orderSummary.newCount > 0 ? (
+              <span className="rounded-full bg-clay px-1.5 py-0.5 text-[11px] font-medium leading-none text-white">
+                {orderSummary.newCount}
+              </span>
+            ) : null}
           </Link>
           <Link
             to="/admin/push"
@@ -62,7 +81,12 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      <StatsCards products={products} orders={orders.length} currency={settings.currency} />
+      <StatsCards
+        products={products}
+        orders={orderSummary.total}
+        newOrders={orderSummary.newCount}
+        currency={settings.currency}
+      />
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-line bg-foam px-5 py-4">
         <div className="flex min-w-0 items-center gap-3">

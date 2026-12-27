@@ -19,6 +19,9 @@ import {
 } from "../api/push/_lib/pushServer.js";
 import { evaluateDiscount as serverEvaluateDiscount } from "../server/src/utils/discount.js";
 import { normalizeStoreRequestUrl } from "../api/store.js";
+import { Order } from "../server/src/models/Order.js";
+import { Product } from "../server/src/models/Product.js";
+import { Settings } from "../server/src/models/Settings.js";
 
 const TEST_SECRET = "test-jwt-secret-must-be-at-least-32-chars";
 const TEST_ADMIN_PASSWORD = "test-desk-password";
@@ -288,6 +291,264 @@ test("Express sets Cache-Control no-store, enforces same-origin vs evil CORS, an
     });
     assert.equal(syncUnauth.status, 401);
   } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("Orders API enforces JWT on admin endpoints and supports public submit, single/bulk status, and bulk delete", async () => {
+  const store = new Map();
+  const origProductFindOneAndUpdate = Product.findOneAndUpdate;
+  const origSettingsFindById = Settings.findById;
+  const origOrderCreate = Order.create;
+  const origOrderFind = Order.find;
+  const origOrderFindByIdAndUpdate = Order.findByIdAndUpdate;
+  const origOrderUpdateMany = Order.updateMany;
+  const origOrderDeleteMany = Order.deleteMany;
+  const origOrderFindByIdAndDelete = Order.findByIdAndDelete;
+
+  Product.findOneAndUpdate = () => ({
+    lean: async () => ({
+      _id: "prd_test_1",
+      name: "Test Lip Tint",
+      price: 1500,
+      stock: 10,
+      images: ["https://example.com/tint.jpg"],
+      active: true,
+    }),
+  });
+  Settings.findById = () => ({
+    lean: async () => ({
+      currency: "PKR",
+      deliveryFee: 250,
+      freeDeliveryThreshold: 8000,
+    }),
+  });
+  Order.create = async (doc) => {
+    const record = {
+      ...doc,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    store.set(record._id, record);
+    return { toJSON: () => record };
+  };
+  Order.find = () => ({
+    sort: () => ({
+      limit: () => ({
+        lean: async () => Array.from(store.values()),
+      }),
+    }),
+  });
+  Order.findByIdAndUpdate = (id, update) => ({
+    lean: async () => {
+      const existing = store.get(id);
+      if (!existing) return null;
+      const next = { ...existing, ...update.$set, updatedAt: new Date().toISOString() };
+      store.set(id, next);
+      return next;
+    },
+  });
+  Order.updateMany = async (filter, update) => {
+    const ids = filter?._id?.$in || [];
+    let modified = 0;
+    for (const id of ids) {
+      if (store.has(id)) {
+        store.set(id, { ...store.get(id), ...update.$set });
+        modified += 1;
+      }
+    }
+    return { matchedCount: modified, modifiedCount: modified };
+  };
+  Order.deleteMany = async (filter) => {
+    const ids = filter?._id?.$in || [];
+    let deleted = 0;
+    for (const id of ids) {
+      if (store.delete(id)) deleted += 1;
+    }
+    return { deletedCount: deleted };
+  };
+  Order.findByIdAndDelete = (id) => ({
+    lean: async () => {
+      const existing = store.get(id);
+      if (!existing) return null;
+      store.delete(id);
+      return existing;
+    },
+  });
+
+  const app = createApp({
+    jwtSecret: TEST_SECRET,
+    adminPassword: TEST_ADMIN_PASSWORD,
+    corsOrigins: ["http://127.0.0.1:5173"],
+  });
+  const server = await new Promise((resolve) => {
+    const instance = app.listen(0, "127.0.0.1", () => resolve(instance));
+  });
+
+  try {
+    const { port } = server.address();
+    const base = `http://127.0.0.1:${port}`;
+
+    // Unauthenticated admin routes must reject with 401
+    assert.equal((await fetch(`${base}/api/orders`)).status, 401);
+    assert.equal(
+      (await fetch(`${base}/api/orders/bulk-status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: ["ord_11111111"], status: "delivered" }),
+      })).status,
+      401,
+    );
+    assert.equal(
+      (await fetch(`${base}/api/orders/bulk-delete`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: ["ord_11111111"] }),
+      })).status,
+      401,
+    );
+    assert.equal(
+      (await fetch(`${base}/api/orders/ord_11111111`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "delivered" }),
+      })).status,
+      401,
+    );
+    assert.equal(
+      (await fetch(`${base}/api/orders/ord_11111111`, { method: "DELETE" })).status,
+      401,
+    );
+
+    // Public POST /api/orders saves with default status "new"
+    const submitPayload = (name) => ({
+      customer: {
+        name,
+        phone: "03102708660",
+        city: "Lahore",
+        address: "Model Town Street 4",
+        notes: "Ring bell",
+      },
+      items: [{ productId: "prd_test_1", title: "Test Lip Tint", quantity: 2, price: 1500 }],
+    });
+
+    const create1 = await fetch(`${base}/api/orders`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(submitPayload("Ayesha")),
+    });
+    assert.equal(create1.status, 201);
+    const order1 = await create1.json();
+    assert.equal(order1.status, "new");
+    assert.equal(order1.customer.name, "Ayesha");
+    assert.equal(order1.subtotal, 3000);
+    assert.equal(order1.total, 3250);
+    assert.ok(order1.orderNumber.startsWith("MDH-"));
+
+    const create2 = await fetch(`${base}/api/orders`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(submitPayload("Bilal")),
+    });
+    const order2 = await create2.json();
+
+    const create3 = await fetch(`${base}/api/orders`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(submitPayload("Sana")),
+    });
+    const order3 = await create3.json();
+
+    // Missing city returns 400
+    const badCity = await fetch(`${base}/api/orders`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        customer: { name: "Ali", phone: "03001234567", city: "", address: "Main Road 10" },
+        items: [{ productId: "prd_test_1", quantity: 1 }],
+      }),
+    });
+    assert.equal(badCity.status, 400);
+
+    // Admin login
+    const loginRes = await fetch(`${base}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: TEST_ADMIN_PASSWORD }),
+    });
+    const { token } = await loginRes.json();
+    const authHeaders = {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    };
+
+    // Single status & adminNote update
+    const patch1 = await fetch(`${base}/api/orders/${order1._id}`, {
+      method: "PATCH",
+      headers: authHeaders,
+      body: JSON.stringify({ status: "no_response", adminNote: "Called twice" }),
+    });
+    assert.equal(patch1.status, 200);
+    const patched1 = await patch1.json();
+    assert.equal(patched1.status, "no_response");
+    assert.equal(patched1.adminNote, "Called twice");
+
+    // Invalid status rejected with 400
+    const badStatus = await fetch(`${base}/api/orders/${order1._id}`, {
+      method: "PATCH",
+      headers: authHeaders,
+      body: JSON.stringify({ status: "hacked_status" }),
+    });
+    assert.equal(badStatus.status, 400);
+
+    // Bulk status update
+    const bulkStatusRes = await fetch(`${base}/api/orders/bulk-status`, {
+      method: "PATCH",
+      headers: authHeaders,
+      body: JSON.stringify({ ids: [order2._id, order3._id], status: "delivered" }),
+    });
+    assert.equal(bulkStatusRes.status, 200);
+    const bulkStatusJson = await bulkStatusRes.json();
+    assert.equal(bulkStatusJson.updatedCount, 2);
+
+    // GET list returns counts & supports search
+    const listRes = await fetch(`${base}/api/orders?search=Sana`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.equal(listRes.status, 200);
+    const listJson = await listRes.json();
+    assert.equal(listJson.orders.length, 1);
+    assert.equal(listJson.orders[0].status, "delivered");
+    assert.equal(listJson.counts.all, 3);
+    assert.equal(listJson.counts.no_response, 1);
+    assert.equal(listJson.counts.delivered, 2);
+
+    // Bulk delete
+    const bulkDelRes = await fetch(`${base}/api/orders/bulk-delete`, {
+      method: "POST",
+      headers: authHeaders,
+      body: JSON.stringify({ ids: [order1._id, order2._id] }),
+    });
+    assert.equal(bulkDelRes.status, 200);
+    const bulkDelJson = await bulkDelRes.json();
+    assert.equal(bulkDelJson.deletedCount, 2);
+
+    // Confirm only order3 remains
+    const afterDel = await fetch(`${base}/api/orders`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const afterDelJson = await afterDel.json();
+    assert.equal(afterDelJson.total, 1);
+    assert.equal(afterDelJson.orders[0]._id, order3._id);
+  } finally {
+    Product.findOneAndUpdate = origProductFindOneAndUpdate;
+    Settings.findById = origSettingsFindById;
+    Order.create = origOrderCreate;
+    Order.find = origOrderFind;
+    Order.findByIdAndUpdate = origOrderFindByIdAndUpdate;
+    Order.updateMany = origOrderUpdateMany;
+    Order.deleteMany = origOrderDeleteMany;
+    Order.findByIdAndDelete = origOrderFindByIdAndDelete;
     await new Promise((resolve) => server.close(resolve));
   }
 });

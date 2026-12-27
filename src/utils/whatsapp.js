@@ -3,6 +3,7 @@ import { formatPrice } from "./currency";
 
 export function buildOrderMessage({
   storeName,
+  orderNumber = "",
   customer,
   items,
   subtotal,
@@ -16,7 +17,7 @@ export function buildOrderMessage({
   const lines = [
     appConfig.whatsappGreeting,
     "",
-    `${storeName} order`,
+    `${storeName} order${orderNumber ? ` (${orderNumber})` : ""}`,
     "",
     `Name: ${customer.name}`,
     `Phone: ${customer.phone}`,

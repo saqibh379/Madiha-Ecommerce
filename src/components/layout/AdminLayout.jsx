@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   Bell,
@@ -9,6 +9,7 @@ import {
   Megaphone,
   Package,
   Settings,
+  ShoppingCart,
   Tag,
 } from "lucide-react";
 import AdminSidebar from "./AdminSidebar";
@@ -17,7 +18,8 @@ import brandLogo from "../../assets/brand/logo-horizontal.png";
 import { appConfig } from "../../config/appConfig";
 import { useSettings } from "../../context/SettingsContext";
 import { useToast } from "../../context/ToastContext";
-import { logoutAdmin } from "../../services/authService";
+import { isAdminSignedIn, logoutAdmin } from "../../services/authService";
+import { getCarts } from "../../services/orderService";
 
 const tabClass = ({ isActive }) =>
   `shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm transition ${
@@ -27,6 +29,7 @@ const tabClass = ({ isActive }) =>
 const MOBILE_TABS = [
   { to: "/admin", label: "Overview", icon: LayoutDashboard, end: true },
   { to: "/admin/products", label: "Catalog", icon: Package },
+  { to: "/admin/carts", label: "Carts", icon: ShoppingCart, badgeKey: "newCarts" },
   { to: "/admin/modals", label: "Modals", icon: Layers },
   { to: "/admin/discounts", label: "Discounts", icon: Tag },
   { to: "/admin/push", label: "Push", icon: Bell },
@@ -39,6 +42,29 @@ export default function AdminLayout() {
   const { settings } = useSettings();
   const toast = useToast();
   const navigate = useNavigate();
+  const [newCartsCount, setNewCartsCount] = useState(0);
+
+  const loadNewCount = useCallback(async () => {
+    if (!isAdminSignedIn()) return;
+    try {
+      const res = await getCarts({ status: "new" });
+      setNewCartsCount(Number(res?.counts?.new) || 0);
+    } catch {
+      // Ignore badge fetch errors silently
+    }
+  }, []);
+
+  useEffect(() => {
+    loadNewCount();
+    const onOrdersUpdated = () => loadNewCount();
+    const onFocus = () => loadNewCount();
+    window.addEventListener("mdh:orders-updated", onOrdersUpdated);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.removeEventListener("mdh:orders-updated", onOrdersUpdated);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [loadNewCount]);
 
   useEffect(() => {
     const handleUnauthorized = () => {
@@ -75,10 +101,15 @@ export default function AdminLayout() {
           </button>
         </header>
         <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-3 md:hidden">
-          {MOBILE_TABS.map(({ to, label, icon: Icon, end }) => (
+          {MOBILE_TABS.map(({ to, label, icon: Icon, end, badgeKey }) => (
             <NavLink key={to} to={to} end={end} className={tabClass}>
-              <span className="inline-flex items-center gap-1">
+              <span className="inline-flex items-center gap-1.5">
                 <Icon size={14} /> {label}
+                {badgeKey === "newCarts" && newCartsCount > 0 ? (
+                  <span className="rounded-full bg-clay px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white">
+                    {newCartsCount}
+                  </span>
+                ) : null}
               </span>
             </NavLink>
           ))}

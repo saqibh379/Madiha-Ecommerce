@@ -136,3 +136,9 @@ Switched PWA service worker to `injectManifest` (`src/sw.js`) with `registerType
 - Restricted CORS to explicit `CORS_ORIGINS`, Vercel deployment URLs, and verified same-origin `Origin` matching `Host` (rejecting untrusted third-party origins with `403`).
 - Protected `POST /api/products/sync` with `requireAdmin` JWT auth, product image validation (`safeProductImageUrl`), and bounded batch size (`1..25`).
 - Defaulted production frontend (`src/config/env.js`) to same-origin `/api` with no silent `localStorage` fallback; failed mutations show explicit error toasts and clear stale tokens on `401`.
+
+### 2026-12-27 — Admin Carts Management (`/admin/carts` & `/api/orders*`)
+
+- Added admin-only `GET /api/orders`, `PATCH /api/orders/:id`, `PATCH /api/orders/bulk-status`, `DELETE /api/orders/:id`, and `POST /api/orders/bulk-delete` inside the existing `api/store.js` serverless handler (still 6/12 Hobby limit).
+- Enforced HS256 JWT `requireAdmin` on all read/update/delete endpoints, strict status enum allowlist (`new`, `confirmed`, `processing`, `dispatched`, `delivered`, `no_response`, `cancelled`), linear order ID validation (`isValidOrderId`), bounded bulk arrays (max 200), literal substring search (no user regex / ReDoS), and `Cache-Control: no-store` / SW `NetworkOnly`.
+- Order statuses and internal `adminNote` remain strictly private to `/admin/carts`.

@@ -12,6 +12,7 @@ import AdminHero from "./features/admin/pages/AdminHero";
 import AdminModals from "./features/admin/pages/AdminModals";
 import AdminDiscounts from "./features/admin/pages/AdminDiscounts";
 import AdminPushAlerts from "./features/admin/pages/AdminPushAlerts";
+import AdminCarts from "./features/admin/pages/AdminCarts";
 import PWAUpdatePrompt from "./components/layout/PWAUpdatePrompt";
 import { useCart } from "./context/CartContext";
 import { isAdminSignedIn } from "./services/authService";
@@ -53,6 +54,7 @@ export default function App() {
           <Route index element={<AdminDashboard />} />
           <Route path="products" element={<AdminProducts />} />
           <Route path="catalog" element={<AdminProducts />} />
+          <Route path="carts" element={<AdminCarts />} />
           <Route path="modals" element={<AdminModals />} />
           <Route path="discounts" element={<AdminDiscounts />} />
           <Route path="push" element={<AdminPushAlerts />} />

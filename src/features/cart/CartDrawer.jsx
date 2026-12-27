@@ -61,23 +61,32 @@ export default function CartDrawer() {
     if (!navigator.onLine) {
       throw new Error("Reconnect to send this order on WhatsApp. The bag is saved on this device.");
     }
-    const order = await createOrder({
-      customerName: customer.name,
-      phone: customer.phone,
-      city: customer.city,
-      address: customer.address,
-      notes: customer.notes,
-      items,
-      subtotal,
-      discountCode: appliedDiscount?.code || "",
-      discountLabel: discountLabel || "",
-      discountAmount,
-      deliveryFee,
-      total,
-      currency: settings.currency,
-    });
+
+    // Save to MongoDB Atlas first (keepalive + short timeout so WhatsApp always opens smoothly)
+    const saveResult = await createOrder(
+      {
+        customer,
+        customerName: customer.name,
+        phone: customer.phone,
+        city: customer.city,
+        address: customer.address,
+        notes: customer.notes,
+        items,
+        subtotal,
+        discountCode: appliedDiscount?.code || "",
+        discountLabel: discountLabel || "",
+        discountAmount,
+        deliveryFee,
+        total,
+        currency: settings.currency,
+      },
+      { keepalive: true, timeoutMs: 2500 },
+    );
+
+    const savedOrder = saveResult?.order || null;
     const message = buildOrderMessage({
       storeName: settings.storeName,
+      orderNumber: savedOrder?.orderNumber || "",
       customer,
       items,
       subtotal,
@@ -89,7 +98,11 @@ export default function CartDrawer() {
       currency: settings.currency,
     });
     const url = buildWhatsAppUrl(settings.whatsappNumber, message);
-    window.open(url, "_blank", "noopener,noreferrer");
+    const opened = window.open(url, "_blank", "noopener,noreferrer");
+    if (!opened) {
+      window.location.assign(url);
+    }
+
     clear();
     setCodeInput("");
     setCodeError("");
@@ -97,7 +110,7 @@ export default function CartDrawer() {
     if (appConfig.useRemoteApi) {
       refreshProducts();
     }
-    return order;
+    return savedOrder;
   };
 
   return (

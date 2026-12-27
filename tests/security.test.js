@@ -18,6 +18,11 @@ import {
 } from "../src/utils/discount.js";
 import { resolveApiConfig } from "../src/config/env.js";
 import {
+  computeStatusCounts,
+  formatPhoneForWhatsApp,
+  normalizeOrderRecord,
+} from "../src/utils/orderStatus.js";
+import {
   detectIosNonStandalone,
   resolvePushViewState,
   subscribeWithRecovery,
@@ -184,6 +189,42 @@ test("resolveApiConfig defaults production to same-origin /api and respects loca
     { hostname: "mdhexpress.vercel.app", origin: "https://mdhexpress.vercel.app" },
   );
   assert.equal(forcedOffline.useRemoteApi, false);
+});
+
+test("order status helpers normalize legacy records, count statuses, and format PK WhatsApp phones", () => {
+  const legacy = normalizeOrderRecord({
+    _id: "ord_1234567890",
+    customerName: "Zara",
+    phone: "0310 2708660",
+    city: "Karachi",
+    address: "DHA Phase 5",
+    items: [{ productId: "prd_1", name: "Linen Shirt", qty: 2, price: 3000 }],
+    subtotal: 6000,
+    deliveryFee: 250,
+    total: 6250,
+    status: "whatsapp_pending",
+  });
+  assert.equal(legacy.status, "new");
+  assert.equal(legacy.customer.name, "Zara");
+  assert.equal(legacy.items[0].title, "Linen Shirt");
+  assert.equal(legacy.items[0].quantity, 2);
+  assert.ok(legacy.orderNumber.startsWith("MDH-"));
+
+  const counts = computeStatusCounts([
+    legacy,
+    { status: "delivered" },
+    { status: "no_response" },
+    { status: "cancelled" },
+    { status: "delivered" },
+  ]);
+  assert.equal(counts.all, 5);
+  assert.equal(counts.new, 1);
+  assert.equal(counts.delivered, 2);
+  assert.equal(counts.no_response, 1);
+  assert.equal(counts.cancelled, 1);
+
+  assert.equal(formatPhoneForWhatsApp("0310-2708660"), "923102708660");
+  assert.equal(formatPhoneForWhatsApp("+92 310 2708660"), "923102708660");
 });
 
 test("push opt-in view state separates denied strictly from default, granted, and technical errors", () => {
