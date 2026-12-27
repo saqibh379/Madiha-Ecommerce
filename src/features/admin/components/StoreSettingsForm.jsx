@@ -2,10 +2,13 @@ import { useEffect, useState } from "react";
 import Input, { Select } from "../../../components/common/Input";
 import Button from "../../../components/common/Button";
 import Modal from "../../../components/common/Modal";
+import { appConfig } from "../../../config/appConfig";
+import { useToast } from "../../../context/ToastContext";
 
 const currencies = ["PKR", "USD", "AED", "GBP", "EUR"];
 
 export default function StoreSettingsForm({ settings, onSave, onResetSettings, onRestore }) {
+  const toast = useToast();
   const [form, setForm] = useState(settings);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -28,9 +31,17 @@ export default function StoreSettingsForm({ settings, onSave, onResetSettings, o
         deliveryFee: Number(form.deliveryFee),
         freeDeliveryThreshold: Number(form.freeDeliveryThreshold),
       });
-      setMessage("Shop settings saved on this device.");
+      setMessage(
+        appConfig.useRemoteApi
+          ? "Shop settings saved to the live database."
+          : "Shop settings saved on this device.",
+      );
+      toast.success("Shop settings saved.");
     } catch (err) {
-      setError(err.message || "Could not save settings.");
+      const msg =
+        err.message || "Could not save to live database — please check connection or sign in again.";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setPending(false);
     }
@@ -44,8 +55,12 @@ export default function StoreSettingsForm({ settings, onSave, onResetSettings, o
     try {
       await onResetSettings?.();
       setMessage("Settings reset to .env defaults.");
+      toast.success("Settings reset to .env defaults.");
     } catch (err) {
-      setError(err.message || "Could not reset settings.");
+      const msg =
+        err.message || "Could not save to live database — please check connection or sign in again.";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setPending(false);
     }
@@ -59,8 +74,12 @@ export default function StoreSettingsForm({ settings, onSave, onResetSettings, o
     try {
       await onRestore?.();
       setMessage("Sample catalog restored.");
+      toast.success("Sample catalog restored.");
     } catch (err) {
-      setError(err.message || "Could not restore sample catalog.");
+      const msg =
+        err.message || "Could not save to live database — please check connection or sign in again.";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setPending(false);
     }

@@ -18,6 +18,7 @@ import {
   verifyAdminPushAuth,
 } from "../api/push/_lib/pushServer.js";
 import { evaluateDiscount as serverEvaluateDiscount } from "../server/src/utils/discount.js";
+import { normalizeStoreRequestUrl } from "../api/store.js";
 
 const TEST_SECRET = "test-jwt-secret-must-be-at-least-32-chars";
 const TEST_ADMIN_PASSWORD = "test-desk-password";
@@ -241,6 +242,51 @@ test("Express protects modal and discount admin write endpoints with JWT", async
     assert.equal(resModal.status, 401);
     const resDisc = await fetch(`${base}/api/discounts`);
     assert.equal(resDisc.status, 401);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("normalizeStoreRequestUrl reconstructs rewritten Vercel API paths cleanly", () => {
+  assert.equal(
+    normalizeStoreRequestUrl("/api/store?__route=products/prd_123&sort=price"),
+    "/api/products/prd_123?sort=price",
+  );
+  assert.equal(normalizeStoreRequestUrl("/api/store?__route=auth/login"), "/api/auth/login");
+  assert.equal(normalizeStoreRequestUrl("/api/modals"), "/api/modals");
+  assert.equal(normalizeStoreRequestUrl("/api/health"), "/api/health");
+});
+
+test("Express sets Cache-Control no-store, enforces same-origin vs evil CORS, and protects /api/products/sync", async () => {
+  const app = createApp({
+    jwtSecret: TEST_SECRET,
+    adminPassword: TEST_ADMIN_PASSWORD,
+    corsOrigins: ["http://127.0.0.1:5173"],
+  });
+  const server = await new Promise((resolve) => {
+    const instance = app.listen(0, "127.0.0.1", () => resolve(instance));
+  });
+  try {
+    const { port } = server.address();
+    const base = `http://127.0.0.1:${port}`;
+
+    const health = await fetch(`${base}/api/health`, {
+      headers: { Origin: base },
+    });
+    assert.equal(health.status, 200);
+    assert.match(health.headers.get("cache-control") || "", /no-store/);
+
+    const evilCors = await fetch(`${base}/api/health`, {
+      headers: { Origin: "https://evil.example" },
+    });
+    assert.equal(evilCors.status, 403);
+
+    const syncUnauth = await fetch(`${base}/api/products/sync`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ products: [{ name: "Test" }] }),
+    });
+    assert.equal(syncUnauth.status, 401);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }

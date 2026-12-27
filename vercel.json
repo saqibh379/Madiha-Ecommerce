@@ -5,11 +5,30 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/api/push/(.*)",
+      "destination": "/api/push/$1"
+    },
+    {
+      "source": "/api/store",
+      "destination": "/api/store"
+    },
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/store?__route=$1"
+    },
+    {
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
   ],
   "headers": [
+    {
+      "source": "/api/((?!push/media).*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store, no-cache, must-revalidate, proxy-revalidate" },
+        { "key": "Pragma", "value": "no-cache" }
+      ]
+    },
     {
       "source": "/sw.js",
       "headers": [

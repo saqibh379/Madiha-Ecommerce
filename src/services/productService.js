@@ -296,3 +296,95 @@ export async function resetToSeed() {
   writeAll(clone(seedProducts));
   return readAll();
 }
+
+function isModifiedFromSeed(product) {
+  const seed = seedById.get(product?._id);
+  if (!seed) return true;
+  if (String(product.name || "") !== String(seed.name || "")) return true;
+  if (String(product.category || "") !== String(seed.category || "")) return true;
+  if (Number(product.price) !== Number(seed.price)) return true;
+  if (Number(product.stock) !== Number(seed.stock)) return true;
+  if (String(product.description || "") !== String(seed.description || "")) return true;
+  if (String(product.sku || "") !== String(seed.sku || "")) return true;
+  if (Boolean(product.isFeatured ?? product.featured) !== Boolean(seed.isFeatured ?? seed.featured)) return true;
+  if ((product.active !== false) !== (seed.active !== false)) return true;
+  if (String(product.offerBadge || "") !== String(seed.offerBadge || "")) return true;
+  const localCompare = product.compareAtPrice == null ? null : Number(product.compareAtPrice);
+  const seedCompare = seed.compareAtPrice == null ? null : Number(seed.compareAtPrice);
+  if (localCompare !== seedCompare) return true;
+  const localImages = Array.isArray(product.images) ? product.images : [];
+  const seedImages = Array.isArray(seed.images) ? seed.images : [];
+  if (JSON.stringify(localImages) !== JSON.stringify(seedImages)) return true;
+  return false;
+}
+
+export function getUnsyncedLocalProducts() {
+  if (!appConfig.useRemoteApi) return [];
+  if (localStorage.getItem(appConfig.storageKeys.localSyncDismissed) === "1") return [];
+  const raw = localStorage.getItem(appConfig.storageKeys.products);
+  if (!raw) return [];
+  try {
+    const parsed = sanitizeStored(JSON.parse(raw));
+    if (!Array.isArray(parsed) || parsed.length === 0) return [];
+    const normalized = parsed
+      .map((item) => normalizeProduct(item))
+      .filter((item) => item && String(item.name || "").trim().length >= 2);
+    const modified = normalized.filter(isModifiedFromSeed);
+    if (modified.length === 0) {
+      // Only untouched default seed data was cached locally — clear silently.
+      localStorage.removeItem(appConfig.storageKeys.products);
+      return [];
+    }
+    return modified;
+  } catch {
+    return [];
+  }
+}
+
+export function dismissLocalProductSync() {
+  localStorage.setItem(appConfig.storageKeys.localSyncDismissed, "1");
+}
+
+export async function syncLocalProductsToCloud(onProgress) {
+  const pending = getUnsyncedLocalProducts();
+  if (!pending.length) return { synced: 0 };
+
+  let remaining = [...pending];
+  let synced = 0;
+
+  for (const item of pending) {
+    const payload = {
+      _id: item._id,
+      name: item.name,
+      category: item.category || "Apparel",
+      price: Math.max(0, Number(item.price) || 0),
+      compareAtPrice: item.compareAtPrice == null || item.compareAtPrice === "" ? null : Number(item.compareAtPrice),
+      stock: Math.max(0, Math.floor(Number(item.stock) || 0)),
+      sku: String(item.sku || "").trim(),
+      description: String(item.description || "").trim() || item.name,
+      images: Array.isArray(item.images) ? item.images.slice(0, 6) : [],
+      imageFit: item.imageFit === "contain" ? "contain" : "cover",
+      featured: Boolean(item.isFeatured ?? item.featured),
+      isFeatured: Boolean(item.isFeatured ?? item.featured),
+      offerBadge: String(item.offerBadge || "").trim().slice(0, 32),
+      active: item.active !== false,
+    };
+
+    await apiClient.post("/api/products/sync", { products: [payload] });
+    synced += 1;
+    remaining = remaining.filter((entry) => entry._id !== item._id);
+    if (remaining.length > 0) {
+      try {
+        localStorage.setItem(appConfig.storageKeys.products, JSON.stringify(remaining));
+      } catch {
+        // Ignore storage quota errors
+      }
+    } else {
+      localStorage.removeItem(appConfig.storageKeys.products);
+      localStorage.removeItem(appConfig.storageKeys.localSyncDismissed);
+    }
+    onProgress?.(synced, pending.length);
+  }
+
+  return { synced };
+}

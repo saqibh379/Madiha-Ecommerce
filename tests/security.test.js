@@ -16,6 +16,7 @@ import {
   normalizeDiscountCode,
   validateDiscountInput,
 } from "../src/utils/discount.js";
+import { resolveApiConfig } from "../src/config/env.js";
 import {
   detectIosNonStandalone,
   resolvePushViewState,
@@ -155,6 +156,34 @@ test("discount engine enforces active-only, expiry, min order, cap, and non-nega
   assert.throws(() => validateDiscountInput({ code: "A", type: "percentage", value: 10 }));
   assert.throws(() => validateDiscountInput({ code: "BAD!", type: "percentage", value: 10 }));
   assert.throws(() => validateDiscountInput({ code: "TOO_HIGH", type: "percentage", value: 95 }));
+});
+
+test("resolveApiConfig defaults production to same-origin /api and respects local dev", () => {
+  const prodDefault = resolveApiConfig(
+    { PROD: true, VITE_USE_REMOTE_API: "false", VITE_API_BASE_URL: "http://localhost:5000/api" },
+    { hostname: "mdhexpress.vercel.app", origin: "https://mdhexpress.vercel.app" },
+  );
+  assert.equal(prodDefault.useRemoteApi, true);
+  assert.equal(prodDefault.apiBaseUrl, "https://mdhexpress.vercel.app/api");
+
+  const prodCustom = resolveApiConfig(
+    { PROD: true, VITE_API_URL: "https://api.mdhexpress.com/api/" },
+    { hostname: "mdhexpress.com", origin: "https://mdhexpress.com" },
+  );
+  assert.equal(prodCustom.useRemoteApi, true);
+  assert.equal(prodCustom.apiBaseUrl, "https://api.mdhexpress.com/api");
+
+  const localDev = resolveApiConfig(
+    { PROD: false, VITE_USE_REMOTE_API: "false" },
+    { hostname: "localhost", origin: "http://localhost:5173" },
+  );
+  assert.equal(localDev.useRemoteApi, false);
+
+  const forcedOffline = resolveApiConfig(
+    { PROD: true, VITE_FORCE_LOCAL_STORAGE: "true" },
+    { hostname: "mdhexpress.vercel.app", origin: "https://mdhexpress.vercel.app" },
+  );
+  assert.equal(forcedOffline.useRemoteApi, false);
 });
 
 test("push opt-in view state separates denied strictly from default, granted, and technical errors", () => {

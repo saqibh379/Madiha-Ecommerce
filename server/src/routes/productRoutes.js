@@ -45,19 +45,22 @@ function validateProductImages(input) {
   return cleaned;
 }
 
-function validateProductInput(input) {
+function validateProductInput(input, { lenientDescription = false } = {}) {
   const name = String(input?.name || "").trim();
-  const category = validateCategory(input?.category);
+  const category = validateCategory(input?.category || "Apparel");
   const price = Number(input?.price);
   const stock = Number(input?.stock);
-  const description = String(input?.description || "").trim();
+  const rawDescription = String(input?.description || "").trim();
+  const description = lenientDescription && rawDescription.length < 2 ? name : rawDescription;
   const images = validateProductImages(input);
   const imageFit = input?.imageFit === "contain" ? "contain" : "cover";
 
   if (name.length < 2) throw httpError(400, "Give the piece a name.");
   if (!Number.isFinite(price) || price < 0) throw httpError(400, "Price must be zero or more.");
   if (!Number.isInteger(stock) || stock < 0) throw httpError(400, "Stock must be a whole number.");
-  if (description.length < 8) throw httpError(400, "Add a short description.");
+  if (lenientDescription ? description.length < 2 : description.length < 8) {
+    throw httpError(400, "Add a short description.");
+  }
 
   const compareRaw = input?.compareAtPrice;
   const compareAtPrice =
@@ -103,6 +106,39 @@ export function createProductRouter({ requireAdmin }) {
       const product = await Product.findById(req.params.id).lean();
       if (!product) return res.status(404).json({ message: "This piece is no longer in the catalog." });
       return res.json(product);
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  router.post("/sync", requireAdmin, async (req, res, next) => {
+    try {
+      const rawList = Array.isArray(req.body?.products) ? req.body.products : [];
+      if (rawList.length === 0 || rawList.length > 25) {
+        return res.status(400).json({ message: "Provide between 1 and 25 products to sync." });
+      }
+      const synced = [];
+      for (const item of rawList) {
+        const nextData = validateProductInput(item, { lenientDescription: true });
+        const rawId = String(item?._id || "").trim();
+        const targetId =
+          rawId.length > 3 && rawId.length <= 80 && /^[A-Za-z0-9_-]+$/.test(rawId)
+            ? rawId
+            : `prd_${crypto.randomUUID()}`;
+        const slug = await uniqueSlug(nextData.name, targetId);
+        let sku = nextData.sku || `MAD-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+        const skuConflict = await Product.exists({ sku, _id: { $ne: targetId } });
+        if (skuConflict) {
+          sku = `${sku}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`.slice(0, 48);
+        }
+        const saved = await Product.findOneAndUpdate(
+          { _id: targetId },
+          { $set: { ...nextData, slug, sku } },
+          { new: true, upsert: true, setDefaultsOnInsert: true, runValidators: true },
+        ).lean();
+        synced.push(saved);
+      }
+      return res.json({ synced: synced.length, products: synced });
     } catch (error) {
       return next(error);
     }

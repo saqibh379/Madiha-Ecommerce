@@ -2,7 +2,11 @@
 
 Read this file with `SECURITY.md` and `.env.example` before preparing or deploying Madiha to Vercel. Never commit `.env`, `.vercel`, API tokens, or credentials.
 
-This is a Vite React SPA with a PWA. There is no backend in this repo yet. Phase 1 talks only to the browser. `VITE_*` values are baked into the JavaScript bundle at build time.
+This is a Vite React SPA + PWA with Vercel Serverless API routes connecting directly to MongoDB Atlas (total **6** functions in `api/`, staying well under Vercel Hobby's **12-function limit**):
+- `api/store.js` — single bundled Express serverless handler for `/api/auth/*`, `/api/products/*`, `/api/modals/*`, `/api/discounts/*`, `/api/settings/*`, `/api/promotions/*`, `/api/hero/*`, `/api/orders/*`, and `/api/health`.
+- `api/push/{subscribe,unsubscribe,stats,send,media}.js` — 5 Web Push serverless functions.
+
+In production, the frontend automatically connects to same-origin `/api` (`src/config/env.js`) and never silently falls back to `localStorage`. `src/sw.js` uses `NetworkOnly` for `/api/*`.
 
 ## 1. Build profile
 
@@ -19,7 +23,7 @@ This is a Vite React SPA with a PWA. There is no backend in this repo yet. Phase
 
 ## 2. What `vercel.json` does
 
-1. **SPA rewrites.** A refresh on `/admin`, `/admin/promotions`, `/admin/hero`, or `/product/:id` serves `index.html` instead of `404`. `/api/(.*)` is explicitly excluded (`source: "/((?!api/).*)"`) so Vercel Serverless routes under `/api/push/*` return JSON instead of `index.html`. Vercel still serves real files in `dist` (JS, CSS, images, `sw.js`) before the rewrite.
+1. **API & SPA rewrites.** `/api/push/(.*)` maps to the 5 push serverless functions, `/api/(.*)` routes to `api/store.js?__route=$1`, and only non-`/api/` paths fall back to `/index.html`. Dynamic `/api/*` routes return `Cache-Control: no-store`.
 2. **PWA freshness.** Both `sw.js` and `manifest.webmanifest` are served with `no-cache, no-store, must-revalidate` so installed PWAs always detect new deployments cleanly.
 3. **Headers.** `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`, and a Permissions-Policy that turns off camera, microphone, and geolocation. `SAMEORIGIN` stops other sites from framing the shop. The shop can still embed YouTube nocookie films, because those frames are outgoing.
 
@@ -81,10 +85,13 @@ API switch:
 
 Backend-only Vercel Environment Variables (NEVER prefix with `VITE_`):
 
+- `MONGODB_URI` — MongoDB Atlas connection string (shared by `api/store.js` and `api/push/*`)
+- `JWT_SECRET` — random secret (`>= 16` chars, recommended 32+) for signing Admin Desk HS256 JWT tokens
+- `ADMIN_PASSWORD` — Store Desk sign-in password (server-side only; constant-time comparison)
+- `JWT_EXPIRES_IN` (optional, default `12h`)
 - `VAPID_PUBLIC_KEY`
 - `VAPID_PRIVATE_KEY`
 - `VAPID_SUBJECT` (e.g. `mailto:hdexpress965@gmail.com`)
-- `MONGODB_URI`
 - `ADMIN_PUSH_SECRET` (random secret for authenticating `/api/push/stats` and `/api/push/send`)
 
 Never prefix `MONGODB_URI`, `JWT_SECRET`, `VAPID_PRIVATE_KEY`, `ADMIN_PUSH_SECRET`, or private API keys with `VITE_`. Those stay on the server only.
@@ -172,3 +179,4 @@ When Express and MongoDB Atlas are live:
 2026-12-05: Added `vercel.json`, Node `20.x` in `package.json`, and `.vercel` to `.gitignore`. No Vercel login or production deploy was run. No custom domain was supplied.
 2026-12-20: Upgraded project Node.js target to `26.x` in `package.json`, `server/package.json`, `.nvmrc`, and `.node-version`.
 2026-12-21: Locked local Git author to `hdexpress965 <hdexpress965@gmail.com>`, configured permanent dual-repo push (`origin` + `vercel-repo`), and recorded rules in `AGENTS.md` and `.agents/rules/dual-git-push.md`.
+2026-12-27: Mounted full Store & Admin Express API on Vercel Serverless via single `api/store.js` handler (6/12 Hobby limit), defaulted production frontend to same-origin `/api` (`src/config/env.js`), added `NetworkOnly` SW rule for `/api/*`, added Catalog `"Sync to Live Store"` helper (`POST /api/products/sync`), and fixed mobile opaque sticky header overlap.

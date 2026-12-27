@@ -40,7 +40,7 @@ export default function StoreLayout() {
           : "pb-20 md:pb-0"
       }`}
     >
-      <div className="sticky top-0 z-40">
+      <div className="sticky top-0 z-40 isolate bg-foam">
         <AnnouncementBar />
         <StoreNavbar />
       </div>

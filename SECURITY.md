@@ -129,3 +129,10 @@ Switched PWA service worker to `injectManifest` (`src/sw.js`) with `registerType
 - Added `discount_codes` (`server/src/models/DiscountCode.js`, `server/src/routes/discountRoutes.js`, `src/utils/discount.js`, `server/src/utils/discount.js`) with linear code validation, `crypto.getRandomValues` / `crypto.randomFillSync` code generation, strict `isActive === true` & expiry checks, bounded math (no negative/`NaN` totals), and server-side re-validation on `POST /api/orders` with stock rollback on rejection.
 - Added `push_media` endpoint (`api/push/media.js` + `handlePushMedia`) restricted to authenticated admin uploads of bounded JPEG/PNG/WebP base64 images (blocks SVG/HTML) and served with `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none'`.
 - Expanded `products` to dynamic validated categories (2–40 chars) and up to 6 validated images per piece, plus `PATCH /api/products/:id/status`.
+
+### 2026-12-27 — Vercel Serverless Store API (`api/store.js`) & Same-Origin Live Sync
+
+- Mounted full Express store/admin API via a single Vercel Serverless entry (`api/store.js`, total 6 functions under Hobby's 12 limit) with cached MongoDB pooling (`bufferCommands: false`, `maxPoolSize: 5`), one-time `system_meta` `initial_seed` guard, pre-parsed body guard, `Cache-Control: no-store` on dynamic `/api/*` routes, and Workbox `NetworkOnly` for `/api/*`.
+- Restricted CORS to explicit `CORS_ORIGINS`, Vercel deployment URLs, and verified same-origin `Origin` matching `Host` (rejecting untrusted third-party origins with `403`).
+- Protected `POST /api/products/sync` with `requireAdmin` JWT auth, product image validation (`safeProductImageUrl`), and bounded batch size (`1..25`).
+- Defaulted production frontend (`src/config/env.js`) to same-origin `/api` with no silent `localStorage` fallback; failed mutations show explicit error toasts and clear stale tokens on `401`.

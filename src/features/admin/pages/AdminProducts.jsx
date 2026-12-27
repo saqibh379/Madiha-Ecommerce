@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Plus } from "lucide-react";
+import { CloudUpload, Plus } from "lucide-react";
 import Button from "../../../components/common/Button";
 import Input, { Select } from "../../../components/common/Input";
 import Modal from "../../../components/common/Modal";
@@ -10,11 +10,17 @@ import { useProducts } from "../../../context/ProductContext";
 import { useSettings } from "../../../context/SettingsContext";
 import { useToast } from "../../../context/ToastContext";
 import { useDebounce } from "../../../hooks/useDebounce";
+import {
+  dismissLocalProductSync,
+  getUnsyncedLocalProducts,
+  syncLocalProductsToCloud,
+} from "../../../services/productService";
 
 export default function AdminProducts() {
   const {
     products,
     categories,
+    refresh,
     createProduct,
     updateProduct,
     deleteProduct,
@@ -26,6 +32,10 @@ export default function AdminProducts() {
   const { settings } = useSettings();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
+
+  const [unsyncedLocal, setUnsyncedLocal] = useState(() => getUnsyncedLocalProducts());
+  const [syncingLocal, setSyncingLocal] = useState(false);
+  const [syncProgress, setSyncProgress] = useState("");
 
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
@@ -129,6 +139,32 @@ export default function AdminProducts() {
     }
   };
 
+  const handleSyncLocal = async () => {
+    setSyncingLocal(true);
+    setSyncProgress(`0/${unsyncedLocal.length}`);
+    try {
+      const { synced } = await syncLocalProductsToCloud((done, total) => {
+        setSyncProgress(`${done}/${total}`);
+      });
+      setUnsyncedLocal([]);
+      await refresh();
+      toast.success(`Synced ${synced} product${synced === 1 ? "" : "s"} to the live store.`);
+    } catch (err) {
+      setUnsyncedLocal(getUnsyncedLocalProducts());
+      toast.error(
+        err.message || "Could not save to live database — please check connection or sign in again.",
+      );
+    } finally {
+      setSyncingLocal(false);
+      setSyncProgress("");
+    }
+  };
+
+  const handleDismissSync = () => {
+    dismissLocalProductSync();
+    setUnsyncedLocal([]);
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -141,6 +177,29 @@ export default function AdminProducts() {
           Add product
         </Button>
       </div>
+      {unsyncedLocal.length > 0 ? (
+        <section className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-[#d8b885] bg-[#f8efd9] px-5 py-4">
+          <div className="flex min-w-0 items-start gap-3">
+            <CloudUpload size={20} className="mt-0.5 shrink-0 text-[#7a4b12]" />
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-ink">Local edits found on this device</p>
+              <p className="mt-0.5 text-xs leading-5 text-[#5e4621]">
+                {unsyncedLocal.length} item{unsyncedLocal.length === 1 ? "" : "s"} ({unsyncedLocal.slice(0, 3).map((item) => item.name).join(", ")}
+                {unsyncedLocal.length > 3 ? ` +${unsyncedLocal.length - 3} more` : ""}) can be uploaded to the live store database.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" disabled={syncingLocal} onClick={handleSyncLocal}>
+              <CloudUpload size={14} />
+              {syncingLocal ? `Syncing ${syncProgress}...` : "Sync to Live Store"}
+            </Button>
+            <Button size="sm" variant="ghost" disabled={syncingLocal} onClick={handleDismissSync}>
+              Dismiss
+            </Button>
+          </div>
+        </section>
+      ) : null}
       {pushNotice ? (
         <p className={`rounded-2xl border border-line bg-foam px-4 py-2.5 text-sm ${pushNotice.tone === "clay" ? "text-clay" : "text-moss"}`}>
           {pushNotice.text}

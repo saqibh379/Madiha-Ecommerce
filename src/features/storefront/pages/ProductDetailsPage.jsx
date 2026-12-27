@@ -144,7 +144,7 @@ export default function ProductDetailsPage() {
         </div>
       </div>
       {related.length ? (
-        <section className="mt-14">
+        <section className="mt-12 border-t border-line pt-10">
           <h2 className="font-display text-3xl">Also in {product.category}</h2>
           <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-3">
             {related.map((item) => (

@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { Minus, Plus } from "lucide-react";
 import Button from "../../../components/common/Button";
+import { useToast } from "../../../context/ToastContext";
 
 export default function QuickStockEditor({ product, onSave }) {
+  const toast = useToast();
   const [stock, setStock] = useState(product.stock);
   const [price, setPrice] = useState(product.price);
   const [saving, setSaving] = useState(false);
@@ -23,7 +25,10 @@ export default function QuickStockEditor({ product, onSave }) {
     try {
       await onSave(product._id, { stock: Math.max(0, Math.floor(Number(nextStock) || 0)), price: Math.max(0, Number(nextPrice) || 0) });
     } catch (err) {
-      setError(err.message || "Could not save.");
+      const msg =
+        err.message || "Could not save to live database — please check connection or sign in again.";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setSaving(false);
     }

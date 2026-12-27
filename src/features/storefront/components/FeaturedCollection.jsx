@@ -100,7 +100,7 @@ export default function FeaturedCollection({ onQuickView }) {
   return (
     <section
       id="featured"
-      className="mx-auto max-w-6xl px-4 pb-2 pt-10"
+      className="mx-auto max-w-6xl scroll-mt-28 px-4 pb-2 pt-10"
       onMouseEnter={() => sliding && hold("hover", true)}
       onMouseLeave={() => sliding && hold("hover", false)}
       onFocusCapture={() => sliding && hold("focus", true)}

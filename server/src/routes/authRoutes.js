@@ -8,6 +8,11 @@ export function createAuthRouter({ config, requireAdmin }) {
 
   router.post("/login", limitLogin, (req, res, next) => {
     try {
+      if (!config.jwtSecret || config.jwtSecret.length < 16) {
+        return res.status(503).json({
+          message: "Server auth requires JWT_SECRET (at least 16 characters) in Vercel Environment Variables.",
+        });
+      }
       const password = req.body?.password;
       if (!constantTimePasswordMatch(password, config.adminPassword)) {
         return res.status(401).json({ message: "That password does not open the desk." });

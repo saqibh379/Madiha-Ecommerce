@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   Bell,
@@ -13,6 +14,7 @@ import {
 import AdminSidebar from "./AdminSidebar";
 import brandLogo from "../../assets/brand/logo-horizontal.png";
 import { useSettings } from "../../context/SettingsContext";
+import { useToast } from "../../context/ToastContext";
 import { logoutAdmin } from "../../services/authService";
 
 const tabClass = ({ isActive }) =>
@@ -33,7 +35,18 @@ const MOBILE_TABS = [
 
 export default function AdminLayout() {
   const { settings } = useSettings();
+  const toast = useToast();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      toast.error("Could not save to live database — please check connection or sign in again.");
+      navigate("/admin/login", { replace: true });
+    };
+    window.addEventListener("mdh:admin-unauthorized", handleUnauthorized);
+    return () => window.removeEventListener("mdh:admin-unauthorized", handleUnauthorized);
+  }, [navigate, toast]);
+
   const logout = () => {
     logoutAdmin();
     navigate("/admin/login");
@@ -43,7 +56,7 @@ export default function AdminLayout() {
     <div className="min-h-screen bg-paper md:flex md:h-dvh md:overflow-hidden">
       <AdminSidebar />
       <div className="min-w-0 md:h-dvh md:flex-1 md:overflow-y-auto">
-        <header className="glass sticky top-0 z-30 flex items-center justify-between gap-3 px-4 py-3 md:hidden">
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-line bg-foam px-4 py-3 md:hidden">
           <div className="flex items-center gap-2">
             <img src={brandLogo} alt={settings.storeName} className="h-6 w-auto object-contain" />
             <span className="text-xs uppercase tracking-[0.14em] text-muted">Desk</span>

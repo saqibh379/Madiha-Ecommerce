@@ -47,6 +47,7 @@ export default function App() {
       >
         <Route index element={<AdminDashboard />} />
         <Route path="products" element={<AdminProducts />} />
+        <Route path="catalog" element={<AdminProducts />} />
         <Route path="modals" element={<AdminModals />} />
         <Route path="discounts" element={<AdminDiscounts />} />
         <Route path="push" element={<AdminPushAlerts />} />

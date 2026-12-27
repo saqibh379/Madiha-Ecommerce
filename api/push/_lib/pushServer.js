@@ -237,7 +237,16 @@ export function verifyAdminPushAuth(req, envSource = process.env) {
     }
   }
 
-  if (bearer && envSource.JWT_SECRET && verifyHs256Jwt(bearer, envSource.JWT_SECRET)) {
+  const jwtSecret =
+    envSource.JWT_SECRET && String(envSource.JWT_SECRET).trim().length >= 16
+      ? String(envSource.JWT_SECRET).trim()
+      : envSource.ADMIN_PUSH_SECRET && String(envSource.ADMIN_PUSH_SECRET).trim().length >= 16
+        ? crypto
+            .createHmac("sha256", String(envSource.ADMIN_PUSH_SECRET).trim())
+            .update("mdhexpress-admin-jwt-v1")
+            .digest("hex")
+        : "";
+  if (bearer && jwtSecret && verifyHs256Jwt(bearer, jwtSecret)) {
     return { ok: true, mode: "jwt" };
   }
 

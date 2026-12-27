@@ -299,7 +299,10 @@ export default function ProductFormModal({ open, product, onClose, onSubmit, onP
 
       onClose();
     } catch (err) {
-      setError(err.message || "Could not save the piece.");
+      const msg =
+        err.message || "Could not save to live database — please check connection or sign in again.";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setPending(false);
     }

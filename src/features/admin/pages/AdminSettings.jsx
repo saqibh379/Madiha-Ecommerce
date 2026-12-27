@@ -1,4 +1,5 @@
 import StoreSettingsForm from "../components/StoreSettingsForm";
+import { appConfig } from "../../../config/appConfig";
 import { useSettings } from "../../../context/SettingsContext";
 import { useProducts } from "../../../context/ProductContext";
 
@@ -12,7 +13,9 @@ export default function AdminSettings() {
         <p className="text-xs uppercase tracking-[0.16em] text-muted">Shop</p>
         <h1 className="font-display text-4xl">Settings</h1>
         <p className="mt-2 max-w-xl text-sm text-muted">
-          These values live in local storage for now. The same form will write to MongoDB Atlas once the API switch is on.
+          {appConfig.useRemoteApi
+            ? "Changes saved here update the live storefront across all devices immediately."
+            : "These values live in local storage for local development."}
         </p>
       </div>
       <StoreSettingsForm

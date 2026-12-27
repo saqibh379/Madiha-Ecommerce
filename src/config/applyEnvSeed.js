@@ -8,7 +8,10 @@ import { appConfig } from "./appConfig";
 export function applyEnvSeed() {
   const key = appConfig.storageKeys.envSeedVersion;
   if (localStorage.getItem(key) === appConfig.envSeedVersion) return;
-  localStorage.removeItem(appConfig.storageKeys.products);
+  // Preserve any locally edited products when remote API is active so the admin can sync them to Atlas.
+  if (!appConfig.useRemoteApi) {
+    localStorage.removeItem(appConfig.storageKeys.products);
+  }
   localStorage.removeItem(appConfig.storageKeys.settings);
   localStorage.removeItem(appConfig.storageKeys.promotions);
   localStorage.removeItem(appConfig.storageKeys.hero);

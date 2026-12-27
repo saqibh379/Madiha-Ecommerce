@@ -4,7 +4,7 @@ const ALLOWED_UPLOAD_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_RAW_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_DIMENSION = 960;
 const FALLBACK_DIMENSION = 640;
-const MAX_OUTPUT_CHARS = 420000;
+const MAX_OUTPUT_CHARS = 360000;
 
 function loadImage(file) {
   return new Promise((resolve, reject) => {

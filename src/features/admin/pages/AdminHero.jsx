@@ -7,6 +7,7 @@ import Toggle from "../../../components/common/Toggle";
 import HeroMedia from "../../storefront/components/HeroMedia";
 import { useHero } from "../../../context/HeroContext";
 import { useProducts } from "../../../context/ProductContext";
+import { useToast } from "../../../context/ToastContext";
 import { appConfig } from "../../../config/appConfig";
 import { HERO_INTERVALS, PRODUCT_INTERVALS } from "../../../utils/heroConfig";
 import { safeMediaUrl } from "../../../utils/mediaUrl";
@@ -108,6 +109,7 @@ function SlideFields({ form, setForm, products, showActive = true, lockMediaType
 export default function AdminHero() {
   const { hero, saveHero, restoreHero } = useHero();
   const { products } = useProducts();
+  const toast = useToast();
   const [draft, setDraft] = useState(hero);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -124,9 +126,13 @@ export default function AdminHero() {
       const saved = await saveHero(next);
       setDraft(saved);
       setMessage("Hero saved. The shop updates straight away.");
+      toast.success("Hero saved.");
       return saved;
     } catch (err) {
-      setError(err.message || "Could not save the hero.");
+      const msg =
+        err.message || "Could not save to live database — please check connection or sign in again.";
+      setError(msg);
+      toast.error(msg);
       return null;
     }
   };

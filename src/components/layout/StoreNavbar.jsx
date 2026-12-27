@@ -33,7 +33,7 @@ export default function StoreNavbar() {
   };
 
   return (
-    <header className="glass z-40">
+    <header className="border-b border-line bg-foam shadow-[0_1px_2px_rgba(28,25,21,0.04)]">
       <div className="relative mx-auto flex h-16 max-w-6xl items-center gap-1.5 px-3.5 sm:gap-2.5 sm:px-4">
         <Link to="/" aria-label={brandName} className="mr-auto inline-flex shrink-0 items-center md:mr-0">
           <img

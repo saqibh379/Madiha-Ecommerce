@@ -1,7 +1,7 @@
 import { clientsClaim } from "workbox-core";
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from "workbox-precaching";
 import { NavigationRoute, registerRoute } from "workbox-routing";
-import { CacheFirst } from "workbox-strategies";
+import { CacheFirst, NetworkOnly } from "workbox-strategies";
 import { ExpirationPlugin } from "workbox-expiration";
 import { CacheableResponsePlugin } from "workbox-cacheable-response";
 
@@ -15,6 +15,13 @@ self.addEventListener("message", (event) => {
     self.skipWaiting();
   }
 });
+
+// Never serve dynamic API responses from Service Worker cache
+registerRoute(
+  ({ url }) => url.pathname.startsWith("/api/"),
+  new NetworkOnly(),
+  "GET",
+);
 
 // SPA navigation fallback, excluding /api/ serverless routes
 registerRoute(

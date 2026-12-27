@@ -59,7 +59,7 @@ export default function HomePage() {
       <HeroBanner onQuickView={setActive} />
       <NotificationOptInCard />
       <FeaturedCollection onQuickView={setActive} />
-      <section id="catalog" className="mx-auto max-w-6xl px-4 pb-8">
+      <section id="catalog" className="mx-auto max-w-6xl scroll-mt-28 px-4 pb-8">
         <div className="flex flex-col gap-5 border-t border-line pt-8">
           <div>
             <p className="text-xs uppercase leading-4 tracking-[0.18em] text-muted">Catalog</p>

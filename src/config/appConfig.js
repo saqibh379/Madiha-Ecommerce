@@ -1,4 +1,7 @@
+import { resolveApiConfig } from "./env";
+
 const env = import.meta.env;
+const apiConfig = resolveApiConfig(env);
 
 function text(name, fallback) {
   const value = env[name];
@@ -40,8 +43,9 @@ export const appConfig = {
   adminPassword: text("VITE_ADMIN_PASSWORD", "madiha-admin"),
   seedDefaultProducts: flag("VITE_SEED_DEFAULT_PRODUCTS", true),
   envSeedVersion: text("VITE_ENV_SEED_VERSION", "2"),
-  useRemoteApi: flag("VITE_USE_REMOTE_API", false),
-  apiBaseUrl: text("VITE_API_BASE_URL", "http://localhost:5000/api").replace(/\/$/, ""),
+  useRemoteApi: apiConfig.useRemoteApi,
+  apiBaseUrl: apiConfig.apiBaseUrl,
+  isProduction: apiConfig.isProduction,
   vapidPublicKey: text("VITE_VAPID_PUBLIC_KEY", "").trim(),
   heroMode: text("VITE_HERO_MODE", "slides") === "video" ? "video" : "slides",
   heroAutoSlide: flag("VITE_HERO_AUTO_SLIDE", true),
@@ -72,6 +76,7 @@ export const appConfig = {
     customCategories: `${prefix}custom_categories`,
     customModals: `${prefix}custom_modals`,
     discountCodes: `${prefix}discount_codes`,
+    localSyncDismissed: `${prefix}local_sync_dismissed`,
     envSeedVersion: `${prefix}env_seed_version`,
   },
   defaultSettings: {
