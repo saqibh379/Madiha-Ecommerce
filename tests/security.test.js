@@ -29,6 +29,19 @@ import {
   subscriptionKeyMatches,
   urlBase64ToUint8Array,
 } from "../src/utils/pushOptIn.js";
+import {
+  DEFAULT_DELIVERY_TIME,
+  DEFAULT_PRIVACY_POLICY_CONTENT,
+  DEFAULT_STORE_ADDRESS,
+  DEFAULT_SUPPORT_EMAIL,
+  MAX_SOCIAL_LINKS,
+  buildDefaultSocialLinks,
+  isValidHttpsSocialUrl,
+  normalizeSettingsRecord,
+  sanitizeSettingsPayload,
+  validateHttpsSocialUrl,
+  validateSupportEmail,
+} from "../src/utils/settingsShared.js";
 
 test("secretsMatch accepts an exact secret and rejects near misses", () => {
   assert.equal(secretsMatch("desk-secret", "desk-secret"), true);
@@ -495,4 +508,79 @@ test("usePushNotifications calls Notification.requestPermission before any await
   assert.equal(uiSrc.includes("Check Again / Enable"), true);
   assert.equal(uiSrc.includes("Turn off alerts"), true);
   assert.equal(uiSrc.includes("Alerts active"), true);
+});
+
+test("settingsShared validates https social URLs, support emails, legacy docs, and policy updatedAt", () => {
+  assert.equal(
+    validateHttpsSocialUrl("https://instagram.com/mdhexpress", { required: true, label: "Instagram" }),
+    "https://instagram.com/mdhexpress",
+  );
+  assert.equal(validateHttpsSocialUrl("", { required: false, label: "TikTok" }), "");
+  assert.throws(() => validateHttpsSocialUrl("", { required: true, label: "TikTok" }));
+  assert.throws(() => validateHttpsSocialUrl("javascript:alert(1)", { label: "Facebook" }));
+  assert.throws(() => validateHttpsSocialUrl("http://insecure.example", { label: "Facebook" }));
+  assert.throws(() => validateHttpsSocialUrl("data:text/html,<script>1</script>", { label: "Custom" }));
+  assert.throws(() => validateHttpsSocialUrl("https://user:pass@example.com", { label: "Custom" }));
+  assert.equal(isValidHttpsSocialUrl("https://wa.me/923102708660"), true);
+  assert.equal(isValidHttpsSocialUrl("http://wa.me/923102708660"), false);
+
+  assert.equal(validateSupportEmail(""), "");
+  assert.equal(validateSupportEmail("hdexpress965@gmail.com"), "hdexpress965@gmail.com");
+  assert.throws(() => validateSupportEmail("not-an-email"));
+  assert.throws(() => validateSupportEmail("a@b"));
+  assert.throws(() => validateSupportEmail(`${"a".repeat(160)}@example.com`));
+
+  // Legacy MongoDB doc without new fields gets complete defaults
+  const legacyNormalized = normalizeSettingsRecord(
+    {
+      _id: "store",
+      storeName: "MDHexpress",
+      whatsappNumber: "923102708660",
+      currency: "PKR",
+      deliveryFee: 250,
+      freeDeliveryThreshold: 8000,
+    },
+    { storeName: "MDHexpress", whatsappNumber: "923102708660" },
+  );
+  assert.equal(legacyNormalized.deliveryTime, DEFAULT_DELIVERY_TIME);
+  assert.equal(legacyNormalized.storeAddress, DEFAULT_STORE_ADDRESS);
+  assert.equal(legacyNormalized.supportEmail, DEFAULT_SUPPORT_EMAIL);
+  assert.equal(legacyNormalized.privacyPolicy.content, DEFAULT_PRIVACY_POLICY_CONTENT);
+  assert.equal(legacyNormalized.socialLinks.length, 6);
+  const waRow = legacyNormalized.socialLinks.find((item) => item.platform === "whatsapp");
+  assert.equal(waRow.enabled, true);
+  assert.equal(waRow.url, "https://wa.me/923102708660");
+
+  // Preserving policy updatedAt when policy content is unchanged
+  const oldDate = "2026-01-10T00:00:00.000Z";
+  const existingDoc = {
+    ...legacyNormalized,
+    privacyPolicy: { content: DEFAULT_PRIVACY_POLICY_CONTENT, updatedAt: oldDate },
+  };
+  const deliveryOnly = sanitizeSettingsPayload(
+    { deliveryTime: "Same-day in Karachi" },
+    { existingDoc, partial: true },
+  );
+  assert.equal(deliveryOnly.deliveryTime, "Same-day in Karachi");
+  assert.equal(deliveryOnly.privacyPolicy.updatedAt, oldDate);
+
+  // Bumping policy updatedAt when policy content changes
+  const policyChanged = sanitizeSettingsPayload(
+    { privacyPolicy: { content: "## Privacy Policy\nUpdated text." } },
+    { existingDoc, partial: true },
+  );
+  assert.notEqual(policyChanged.privacyPolicy.updatedAt, oldDate);
+
+  // Reject > MAX_SOCIAL_LINKS
+  const tooMany = Array.from({ length: MAX_SOCIAL_LINKS + 1 }, (_, i) => ({
+    id: `soc_${i}`,
+    platform: "custom",
+    label: `Link ${i}`,
+    url: `https://example.com/${i}`,
+    enabled: false,
+  }));
+  assert.throws(() =>
+    sanitizeSettingsPayload({ socialLinks: tooMany }, { existingDoc, partial: true }),
+  );
+  assert.equal(buildDefaultSocialLinks("923102708660").length, 6);
 });

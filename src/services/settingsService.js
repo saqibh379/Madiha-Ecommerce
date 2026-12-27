@@ -1,72 +1,89 @@
 import { appConfig } from "../config/appConfig";
 import { apiClient } from "./apiClient";
 import { sanitizeStored } from "../utils/security";
+import {
+  normalizeSettingsRecord,
+  sanitizeSettingsPayload,
+} from "../utils/settingsShared";
 
 const wait = (ms = 120) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function readSettings() {
   const raw = localStorage.getItem(appConfig.storageKeys.settings);
   if (!raw) {
-    localStorage.setItem(appConfig.storageKeys.settings, JSON.stringify(appConfig.defaultSettings));
-    return { ...appConfig.defaultSettings };
+    const seeded = normalizeSettingsRecord(appConfig.defaultSettings, appConfig.defaultSettings);
+    localStorage.setItem(appConfig.storageKeys.settings, JSON.stringify(seeded));
+    return seeded;
   }
   try {
     const parsed = sanitizeStored(JSON.parse(raw));
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return { ...appConfig.defaultSettings };
+      return normalizeSettingsRecord(appConfig.defaultSettings, appConfig.defaultSettings);
     }
-    return { ...appConfig.defaultSettings, ...parsed };
+    return normalizeSettingsRecord(parsed, appConfig.defaultSettings);
   } catch {
-    return { ...appConfig.defaultSettings };
+    return normalizeSettingsRecord(appConfig.defaultSettings, appConfig.defaultSettings);
   }
-}
-
-function sanitize(input) {
-  const storeName = String(input.storeName || "").trim();
-  const whatsappNumber = String(input.whatsappNumber || "").replace(/[^\d]/g, "");
-  const currency = String(input.currency || "PKR").trim().toUpperCase();
-  const deliveryFee = Number(input.deliveryFee);
-  const freeDeliveryThreshold = Number(input.freeDeliveryThreshold);
-
-  if (storeName.length < 2) throw new Error("Store name is too short.");
-  if (whatsappNumber.length < 8) throw new Error("Enter a WhatsApp number with country code.");
-  if (currency.length !== 3 || !/^[A-Z]{3}$/.test(currency)) {
-    throw new Error("Currency must be a 3-letter code.");
-  }
-  if (!Number.isFinite(deliveryFee) || deliveryFee < 0) throw new Error("Delivery fee must be zero or more.");
-  if (!Number.isFinite(freeDeliveryThreshold) || freeDeliveryThreshold < 0) {
-    throw new Error("Free-delivery threshold must be zero or more.");
-  }
-
-  return {
-    storeName,
-    tagline: String(input.tagline || "").trim(),
-    announcement: String(input.announcement || "").trim(),
-    whatsappNumber,
-    currency,
-    deliveryFee,
-    freeDeliveryThreshold,
-  };
 }
 
 export async function getSettings() {
-  if (appConfig.useRemoteApi) return apiClient.get("/api/settings");
+  if (appConfig.useRemoteApi) {
+    const data = await apiClient.get("/api/settings");
+    return normalizeSettingsRecord(data, appConfig.defaultSettings);
+  }
   await wait();
   return readSettings();
 }
 
 export async function updateSettings(input) {
-  const next = sanitize(input);
-  if (appConfig.useRemoteApi) return apiClient.put("/api/settings", next);
+  const existingDoc = appConfig.useRemoteApi ? null : readSettings();
+  const next = sanitizeSettingsPayload(input, {
+    existingDoc,
+    partial: false,
+    baseDefaults: appConfig.defaultSettings,
+  });
+  if (appConfig.useRemoteApi) {
+    const saved = await apiClient.put("/api/settings", next);
+    return normalizeSettingsRecord(saved, appConfig.defaultSettings);
+  }
   await wait();
-  const saved = { ...readSettings(), ...next, updatedAt: new Date().toISOString() };
+  const saved = normalizeSettingsRecord(
+    { ...existingDoc, ...next, updatedAt: new Date().toISOString() },
+    appConfig.defaultSettings,
+  );
+  localStorage.setItem(appConfig.storageKeys.settings, JSON.stringify(saved));
+  return saved;
+}
+
+export async function patchSettings(partialInput) {
+  if (appConfig.useRemoteApi) {
+    const saved = await apiClient.patch("/api/settings", partialInput);
+    return normalizeSettingsRecord(saved, appConfig.defaultSettings);
+  }
+  const existingDoc = readSettings();
+  const next = sanitizeSettingsPayload(partialInput, {
+    existingDoc,
+    partial: true,
+    baseDefaults: appConfig.defaultSettings,
+  });
+  await wait();
+  const saved = normalizeSettingsRecord(
+    { ...existingDoc, ...next, updatedAt: new Date().toISOString() },
+    appConfig.defaultSettings,
+  );
   localStorage.setItem(appConfig.storageKeys.settings, JSON.stringify(saved));
   return saved;
 }
 
 export async function resetSettings() {
-  const defaults = { ...appConfig.defaultSettings, updatedAt: new Date().toISOString() };
-  if (appConfig.useRemoteApi) return apiClient.put("/api/settings", defaults);
+  const defaults = normalizeSettingsRecord(
+    { ...appConfig.defaultSettings, updatedAt: new Date().toISOString() },
+    appConfig.defaultSettings,
+  );
+  if (appConfig.useRemoteApi) {
+    const saved = await apiClient.put("/api/settings", defaults);
+    return normalizeSettingsRecord(saved, appConfig.defaultSettings);
+  }
   await wait();
   localStorage.setItem(appConfig.storageKeys.settings, JSON.stringify(defaults));
   return defaults;

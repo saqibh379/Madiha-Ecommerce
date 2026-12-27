@@ -4,7 +4,7 @@ import { useSettings } from "../../../context/SettingsContext";
 import { useProducts } from "../../../context/ProductContext";
 
 export default function AdminSettings() {
-  const { settings, updateSettings, resetSettings } = useSettings();
+  const { settings, updateSettings, patchSettings, resetSettings } = useSettings();
   const { restoreSamples } = useProducts();
 
   return (
@@ -12,15 +12,16 @@ export default function AdminSettings() {
       <div>
         <p className="text-xs uppercase tracking-[0.16em] text-muted">Shop</p>
         <h1 className="font-display text-4xl">Settings</h1>
-        <p className="mt-2 max-w-xl text-sm text-muted">
+        <p className="mt-2 max-w-2xl text-sm text-muted">
           {appConfig.useRemoteApi
-            ? "Changes saved here update the live storefront across all devices immediately."
+            ? "Changes saved here update the live storefront, delivery details, social links, and privacy policy across all devices immediately."
             : "These values live in local storage for local development."}
         </p>
       </div>
       <StoreSettingsForm
         settings={settings}
         onSave={updateSettings}
+        onPatch={patchSettings}
         onResetSettings={resetSettings}
         onRestore={restoreSamples}
       />

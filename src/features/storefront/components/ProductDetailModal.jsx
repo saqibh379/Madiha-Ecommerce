@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, Minus, Plus } from "lucide-react";
+import { Check, Minus, Plus, Truck } from "lucide-react";
 import Modal from "../../../components/common/Modal";
 import ProductImage from "../../../components/common/ProductImage";
 import Button from "../../../components/common/Button";
@@ -90,6 +90,12 @@ export default function ProductDetailModal({ product, onClose }) {
             <p className="mt-2 font-display text-3xl leading-none tracking-tight">{formatPrice(item.price, settings.currency)}</p>
             <p className="mt-3 text-sm leading-6 text-muted">{item.description}</p>
             <p className="mt-3 text-sm leading-5">{soldOut ? "Sold out" : `${item.stock} in the studio`}</p>
+            {settings.deliveryTime ? (
+              <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-muted">
+                <Truck size={14} className="shrink-0 text-clay" />
+                <span>{settings.deliveryTime}</span>
+              </p>
+            ) : null}
             <div className="mt-4 flex items-center gap-3">
               <div className="inline-flex h-11 items-center rounded-full border border-line">
                 <button type="button" className="grid h-11 w-10 place-items-center" onClick={() => setQty((value) => Math.max(1, value - 1))} aria-label="Decrease quantity">

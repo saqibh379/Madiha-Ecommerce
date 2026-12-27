@@ -552,3 +552,147 @@ test("Orders API enforces JWT on admin endpoints and supports public submit, sin
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test("Settings API serves legacy defaults, requires JWT on PUT/PATCH, persists updates, and blocks unsafe URLs", async () => {
+  let savedDoc = {
+    _id: "store",
+    storeName: "MDHexpress",
+    tagline: "Modern Essentials, Delivered Fast",
+    announcement: "",
+    whatsappNumber: "923102708660",
+    currency: "PKR",
+    deliveryFee: 250,
+    freeDeliveryThreshold: 8000,
+  };
+  const origFindById = Settings.findById;
+  const origFindByIdAndUpdate = Settings.findByIdAndUpdate;
+
+  Settings.findById = () => ({
+    lean: async () => savedDoc,
+  });
+  Settings.findByIdAndUpdate = (_id, update) => ({
+    lean: async () => {
+      savedDoc = { ...savedDoc, ...update.$set, updatedAt: new Date().toISOString() };
+      return savedDoc;
+    },
+  });
+
+  const app = createApp({
+    jwtSecret: TEST_SECRET,
+    adminPassword: TEST_ADMIN_PASSWORD,
+    corsOrigins: ["http://127.0.0.1:5173"],
+  });
+  const server = await new Promise((resolve) => {
+    const instance = app.listen(0, "127.0.0.1", () => resolve(instance));
+  });
+
+  try {
+    const { port } = server.address();
+    const base = `http://127.0.0.1:${port}`;
+
+    // 1. Public GET /api/settings fills defaults for legacy MongoDB document
+    const getRes = await fetch(`${base}/api/settings`);
+    assert.equal(getRes.status, 200);
+    assert.match(getRes.headers.get("cache-control") || "", /no-store/);
+    const getJson = await getRes.json();
+    assert.equal(getJson.deliveryTime, "2–4 working days across Pakistan");
+    assert.equal(getJson.storeAddress, "Karachi, Pakistan");
+    assert.equal(getJson.supportEmail, "hdexpress965@gmail.com");
+    assert.ok(getJson.privacyPolicy.content.includes("## Privacy Policy — MDHexpress"));
+    assert.equal(Array.isArray(getJson.socialLinks), true);
+    assert.equal(getJson.socialLinks.length, 6);
+
+    // 2. Unauthenticated PUT and PATCH must return 401
+    assert.equal(
+      (await fetch(`${base}/api/settings`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(getJson),
+      })).status,
+      401,
+    );
+    assert.equal(
+      (await fetch(`${base}/api/settings`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ deliveryTime: "1 day" }),
+      })).status,
+      401,
+    );
+
+    // Sign in as admin
+    const loginRes = await fetch(`${base}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: TEST_ADMIN_PASSWORD }),
+    });
+    const { token } = await loginRes.json();
+    const authHeaders = {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    };
+
+    // 3. Reject javascript: and http:// social URLs with 400
+    const badJsRes = await fetch(`${base}/api/settings`, {
+      method: "PUT",
+      headers: authHeaders,
+      body: JSON.stringify({
+        ...getJson,
+        socialLinks: [
+          { id: "soc_fb", platform: "facebook", label: "Facebook", url: "javascript:alert(1)", enabled: true },
+        ],
+      }),
+    });
+    assert.equal(badJsRes.status, 400);
+
+    const badHttpRes = await fetch(`${base}/api/settings`, {
+      method: "PATCH",
+      headers: authHeaders,
+      body: JSON.stringify({
+        socialLinks: [
+          { id: "soc_fb", platform: "facebook", label: "Facebook", url: "http://facebook.com/mdh", enabled: false },
+        ],
+      }),
+    });
+    assert.equal(badHttpRes.status, 400);
+
+    // 4. Valid PUT updates all fields cleanly
+    const putRes = await fetch(`${base}/api/settings`, {
+      method: "PUT",
+      headers: authHeaders,
+      body: JSON.stringify({
+        ...getJson,
+        deliveryTime: "Same-day Karachi, 2–3 days nationwide",
+        storeAddress: "Clifton Block 4, Karachi, Pakistan",
+        supportEmail: "care@mdhexpress.com",
+        socialLinks: [
+          { id: "soc_ig", platform: "instagram", label: "Instagram", url: "https://instagram.com/mdhexpress", enabled: true },
+          { id: "soc_daraz", platform: "custom", label: "Daraz Store", url: "https://www.daraz.pk/shop/mdhexpress", enabled: true },
+        ],
+        privacyPolicy: { content: "## Privacy Policy — MDHexpress\n\nCustom updated policy text." },
+      }),
+    });
+    assert.equal(putRes.status, 200);
+    const putJson = await putRes.json();
+    assert.equal(putJson.deliveryTime, "Same-day Karachi, 2–3 days nationwide");
+    assert.equal(putJson.storeAddress, "Clifton Block 4, Karachi, Pakistan");
+    assert.equal(putJson.supportEmail, "care@mdhexpress.com");
+    assert.equal(putJson.socialLinks.length, 2);
+    assert.equal(putJson.privacyPolicy.content, "## Privacy Policy — MDHexpress\n\nCustom updated policy text.");
+
+    // 5. PATCH updates delivery time without altering custom privacy policy
+    const patchRes = await fetch(`${base}/api/settings`, {
+      method: "PATCH",
+      headers: authHeaders,
+      body: JSON.stringify({ deliveryTime: "24–48 hours" }),
+    });
+    assert.equal(patchRes.status, 200);
+    const patchJson = await patchRes.json();
+    assert.equal(patchJson.deliveryTime, "24–48 hours");
+    assert.equal(patchJson.privacyPolicy.content, "## Privacy Policy — MDHexpress\n\nCustom updated policy text.");
+  } finally {
+    Settings.findById = origFindById;
+    Settings.findByIdAndUpdate = origFindByIdAndUpdate;
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

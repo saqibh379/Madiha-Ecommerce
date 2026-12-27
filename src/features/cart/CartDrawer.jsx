@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Tag, X } from "lucide-react";
+import { Tag, Truck, X } from "lucide-react";
 import Drawer from "../../components/common/Drawer";
 import Button from "../../components/common/Button";
 import { appConfig } from "../../config/appConfig";
@@ -198,6 +198,12 @@ export default function CartDrawer() {
             <span>{discountAmount > 0 ? "Total Payable" : "Total"}</span>
             <span>{formatPrice(total, settings.currency)}</span>
           </div>
+          {settings.deliveryTime ? (
+            <p className="flex items-center gap-1.5 pt-1 text-xs text-muted">
+              <Truck size={13} className="shrink-0 text-clay" />
+              <span>Estimated delivery: {settings.deliveryTime}</span>
+            </p>
+          ) : null}
         </div>
         <WhatsAppCheckoutForm disabled={items.length === 0} onSubmit={placeOrder} />
       </div>

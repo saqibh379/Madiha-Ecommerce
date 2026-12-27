@@ -3,6 +3,7 @@ import StoreLayout from "./components/layout/StoreLayout";
 import AdminLayout from "./components/layout/AdminLayout";
 import HomePage from "./features/storefront/pages/HomePage";
 import ProductDetailsPage from "./features/storefront/pages/ProductDetailsPage";
+import PrivacyPolicyPage from "./features/storefront/pages/PrivacyPolicyPage";
 import AdminLogin from "./features/admin/pages/AdminLogin";
 import AdminDashboard from "./features/admin/pages/AdminDashboard";
 import AdminProducts from "./features/admin/pages/AdminProducts";
@@ -40,6 +41,7 @@ export default function App() {
         <Route element={<StoreLayout />}>
           <Route path="/" element={<HomePage />} />
           <Route path="/product/:id" element={<ProductDetailsPage />} />
+          <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
           <Route path="*" element={<MissingPage />} />
         </Route>
         <Route path="/admin/login" element={<AdminLogin />} />

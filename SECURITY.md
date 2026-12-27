@@ -142,3 +142,10 @@ Switched PWA service worker to `injectManifest` (`src/sw.js`) with `registerType
 - Added admin-only `GET /api/orders`, `PATCH /api/orders/:id`, `PATCH /api/orders/bulk-status`, `DELETE /api/orders/:id`, and `POST /api/orders/bulk-delete` inside the existing `api/store.js` serverless handler (still 6/12 Hobby limit).
 - Enforced HS256 JWT `requireAdmin` on all read/update/delete endpoints, strict status enum allowlist (`new`, `confirmed`, `processing`, `dispatched`, `delivered`, `no_response`, `cancelled`), linear order ID validation (`isValidOrderId`), bounded bulk arrays (max 200), literal substring search (no user regex / ReDoS), and `Cache-Control: no-store` / SW `NetworkOnly`.
 - Order statuses and internal `adminNote` remain strictly private to `/admin/carts`.
+
+### 2026-12-27 — Shop Settings: Delivery Time, Store Address, Social Links & Privacy Policy
+
+- Shared pure-JS defaults and validators live in `src/utils/settingsShared.js` (used by both frontend and `server/src/routes/settingsRoutes.js`).
+- Enforced strict `https://` URL validation (`validateHttpsSocialUrl`) on `socialLinks` (max 12 items, rejecting `javascript:`, `data:`, `http:`, credentials, and malformed hosts with `400`), bounded linear `supportEmail` check (max 160 chars, no backtracking regex), and `privacyPolicy.content` length cap (15,000 chars).
+- Protected both `PUT /api/settings` and `PATCH /api/settings` with HS256 JWT `requireAdmin` and set `Cache-Control: no-store` on all settings responses (still 6/12 Vercel Hobby serverless functions).
+- `src/features/storefront/pages/PrivacyPolicyPage.jsx` parses `## ` headings, `- ` list items, and paragraphs into React JSX with zero `dangerouslySetInnerHTML`. Brand icons render via minimal static inline SVGs in `src/components/common/SocialIcon.jsx`.

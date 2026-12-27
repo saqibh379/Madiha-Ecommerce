@@ -2,6 +2,14 @@ import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
+import {
+  DEFAULT_DELIVERY_TIME,
+  DEFAULT_PRIVACY_POLICY_CONTENT,
+  DEFAULT_PRIVACY_POLICY_UPDATED_AT,
+  DEFAULT_STORE_ADDRESS,
+  DEFAULT_SUPPORT_EMAIL,
+  buildDefaultSocialLinks,
+} from "../../../src/utils/settingsShared.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const serverRoot = path.resolve(__dirname, "..", "..");
@@ -81,6 +89,11 @@ const configuredCors = text(
   .map((origin) => origin.trim())
   .filter(Boolean);
 
+const defaultWhatsappNumber = firstText(
+  ["WHATSAPP_NUMBER", "VITE_WHATSAPP_NUMBER"],
+  "923102708660",
+).replace(/\D/g, "");
+
 export const env = {
   port: num("PORT", 5000),
   mongoUri: text("MONGODB_URI", ""),
@@ -95,13 +108,21 @@ export const env = {
     storeName: firstText(["STORE_NAME", "VITE_STORE_NAME"], "MDHexpress"),
     tagline: firstText(["STORE_TAGLINE", "VITE_STORE_TAGLINE"], "Modern Essentials, Delivered Fast"),
     announcement: "",
-    whatsappNumber: firstText(["WHATSAPP_NUMBER", "VITE_WHATSAPP_NUMBER"], "923102708660").replace(/\D/g, ""),
+    whatsappNumber: defaultWhatsappNumber,
     currency: firstText(["CURRENCY_CODE", "VITE_CURRENCY_CODE"], "PKR").toUpperCase(),
     deliveryFee: Math.max(0, firstNum(["DELIVERY_FEE", "VITE_DELIVERY_FEE"], 250)),
     freeDeliveryThreshold: Math.max(
       0,
       firstNum(["FREE_DELIVERY_THRESHOLD", "VITE_FREE_DELIVERY_THRESHOLD"], 8000),
     ),
+    deliveryTime: firstText(["DELIVERY_TIME", "VITE_DELIVERY_TIME"], DEFAULT_DELIVERY_TIME),
+    storeAddress: firstText(["STORE_ADDRESS", "VITE_STORE_ADDRESS"], DEFAULT_STORE_ADDRESS),
+    supportEmail: firstText(["SUPPORT_EMAIL", "VITE_SUPPORT_EMAIL"], DEFAULT_SUPPORT_EMAIL),
+    socialLinks: buildDefaultSocialLinks(defaultWhatsappNumber),
+    privacyPolicy: {
+      content: DEFAULT_PRIVACY_POLICY_CONTENT,
+      updatedAt: new Date(DEFAULT_PRIVACY_POLICY_UPDATED_AT),
+    },
   },
   promotionSeed: {
     _id: "promo_store",

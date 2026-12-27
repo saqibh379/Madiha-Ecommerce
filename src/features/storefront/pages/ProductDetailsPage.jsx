@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Check, Minus, Plus } from "lucide-react";
+import { Check, Minus, Plus, Truck } from "lucide-react";
 import ProductImage from "../../../components/common/ProductImage";
 import Button from "../../../components/common/Button";
 import { useProducts } from "../../../context/ProductContext";
@@ -107,6 +107,12 @@ export default function ProductDetailsPage() {
           </p>
           <p className="mt-4 max-w-prose text-sm leading-7 text-muted">{product.description}</p>
           <p className="mt-4 text-sm leading-5">{soldOut ? "Sold out — the desk can restock it." : `${product.stock} ready to send`}</p>
+          {settings.deliveryTime ? (
+            <p className="mt-2.5 inline-flex items-center gap-1.5 text-xs text-muted">
+              <Truck size={14} className="shrink-0 text-clay" />
+              <span>{settings.deliveryTime}</span>
+            </p>
+          ) : null}
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <div className="inline-flex h-11 items-center rounded-full border border-line bg-foam">
               <button type="button" className="grid h-11 w-11 place-items-center" aria-label="Decrease quantity" onClick={() => setQty((value) => Math.max(1, value - 1))}>

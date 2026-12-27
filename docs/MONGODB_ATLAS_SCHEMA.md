@@ -186,27 +186,51 @@ Phase 1 stores the whole document locally and writes it with `PUT /api/hero` whe
 Collection: `settings`. One document, fixed id `store`.
 
 ```js
+const socialLinkSchema = new mongoose.Schema(
+  {
+    id: { type: String, required: true, trim: true, maxlength: 64 },
+    platform: {
+      type: String,
+      required: true,
+      enum: ["facebook", "instagram", "tiktok", "youtube", "whatsapp", "x", "custom"],
+    },
+    label: { type: String, required: true, trim: true, maxlength: 60 },
+    url: { type: String, default: "", trim: true, maxlength: 500 },
+    enabled: { type: Boolean, default: false },
+  },
+  { _id: false }
+);
+
 const settingsSchema = new mongoose.Schema(
   {
     _id: { type: String, default: "store" },
-    storeName: { type: String, required: true },
-    tagline: { type: String, default: "" },
-    announcement: { type: String, default: "" },
+    storeName: { type: String, required: true, maxlength: 120 },
+    tagline: { type: String, default: "", maxlength: 200 },
+    announcement: { type: String, default: "", maxlength: 240 },
     whatsappNumber: { type: String, required: true },
     currency: { type: String, required: true, uppercase: true, minlength: 3, maxlength: 3 },
     deliveryFee: { type: Number, required: true, min: 0 },
     freeDeliveryThreshold: { type: Number, required: true, min: 0 },
+    deliveryTime: { type: String, default: "", maxlength: 160 },
+    storeAddress: { type: String, default: "", maxlength: 300 },
+    supportEmail: { type: String, default: "", maxlength: 160 },
+    socialLinks: { type: [socialLinkSchema], default: [] },
+    privacyPolicy: {
+      content: { type: String, default: "", maxlength: 15000 },
+      updatedAt: { type: Date, default: null },
+    },
   },
   { timestamps: true }
 );
 ```
 
-| Method | Path | Service method | Success |
-| --- | --- | --- | --- |
-| GET | `/api/settings` | `getSettings` | settings object |
-| PUT | `/api/settings` | `updateSettings` | settings object |
+| Method | Path | Auth | Service method | Success |
+| --- | --- | --- | --- | --- |
+| GET | `/api/settings` | Public | `getSettings` | settings object (normalized with defaults) |
+| PUT | `/api/settings` | Admin JWT | `updateSettings` | settings object |
+| PATCH | `/api/settings` | Admin JWT | `patchSettings` | settings object |
 
-Seed this document on first boot so the shop never receives an empty settings payload.
+Seed this document on first boot and normalize legacy documents on read so the shop never receives an empty settings payload, missing `privacyPolicy`, or missing `socialLinks`. All social link URLs must use `https://` when non-empty.
 
 ## Orders
 

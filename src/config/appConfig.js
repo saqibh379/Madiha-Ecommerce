@@ -1,4 +1,12 @@
 import { resolveApiConfig } from "./env";
+import {
+  DEFAULT_DELIVERY_TIME,
+  DEFAULT_PRIVACY_POLICY_CONTENT,
+  DEFAULT_PRIVACY_POLICY_UPDATED_AT,
+  DEFAULT_STORE_ADDRESS,
+  DEFAULT_SUPPORT_EMAIL,
+  buildDefaultSocialLinks,
+} from "../utils/settingsShared";
 
 const env = import.meta.env;
 const apiConfig = resolveApiConfig(env);
@@ -27,6 +35,7 @@ const prefix = text("VITE_STORAGE_PREFIX", "madiha_v1_");
 const storeName = text("VITE_STORE_NAME", "MDHexpress");
 const tagline = text("VITE_STORE_TAGLINE", "Modern Essentials, Delivered Fast");
 const currencyCode = text("VITE_CURRENCY_CODE", "PKR").toUpperCase();
+const defaultWhatsappNumber = text("VITE_WHATSAPP_NUMBER", "923102708660").replace(/\D/g, "");
 
 export const appConfig = {
   appName: storeName,
@@ -83,10 +92,18 @@ export const appConfig = {
     storeName,
     tagline,
     announcement: "",
-    whatsappNumber: text("VITE_WHATSAPP_NUMBER", "923102708660").replace(/\D/g, ""),
+    whatsappNumber: defaultWhatsappNumber,
     currency: currencyCode,
     deliveryFee: Math.max(0, num("VITE_DELIVERY_FEE", 250)),
     freeDeliveryThreshold: Math.max(0, num("VITE_FREE_DELIVERY_THRESHOLD", 8000)),
+    deliveryTime: text("VITE_DELIVERY_TIME", DEFAULT_DELIVERY_TIME),
+    storeAddress: text("VITE_STORE_ADDRESS", DEFAULT_STORE_ADDRESS),
+    supportEmail: text("VITE_SUPPORT_EMAIL", DEFAULT_SUPPORT_EMAIL),
+    socialLinks: buildDefaultSocialLinks(defaultWhatsappNumber),
+    privacyPolicy: {
+      content: DEFAULT_PRIVACY_POLICY_CONTENT,
+      updatedAt: DEFAULT_PRIVACY_POLICY_UPDATED_AT,
+    },
   },
   promotionSeed: {
     _id: "promo_store",
